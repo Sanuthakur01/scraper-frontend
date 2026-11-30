@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { webUrl } from '@/lib/addedJob';
-import { MAX_CONTACT_ENTRIES, MAX_STUDENTS, type FollowUpInput, type JobContact } from '@/lib/types';
+import { MAX_CONTACT_EMAILS, MAX_CONTACT_ENTRIES, MAX_STUDENTS, type FollowUpInput, type JobContact } from '@/lib/types';
 import { CloseIcon, LinkIcon, MailIcon, NoteIcon, PhoneIcon, PlusIcon, TargetIcon, UserIcon, UsersIcon } from './Icons';
 
 // The HR details the team types in for a job (the HR people's names and profile links, phone numbers,
@@ -53,7 +53,7 @@ export const LISTS: Record<
   hrName: { label: 'HR names', name: 'HR name', first: 'e.g. Riya Sharma', other: 'Another HR person', add: 'Add another HR name', max: MAX_CONTACT_ENTRIES, type: 'text', mode: 'text' },
   hrProfile: { label: 'HR profile links', name: 'HR profile link', first: 'linkedin.com/in/…', other: 'Another profile link', add: 'Add another profile link', max: MAX_CONTACT_ENTRIES, type: 'text', mode: 'url' },
   phone: { label: 'Phone numbers', name: 'Phone number', first: '98765 43210', other: 'Another number', add: 'Add another number', max: MAX_CONTACT_ENTRIES, type: 'tel', mode: 'tel' },
-  email: { label: 'Email addresses', name: 'Email ID', first: 'hr@company.com', other: 'Another email', add: 'Add another email', max: MAX_CONTACT_ENTRIES, type: 'text', mode: 'email' },
+  email: { label: 'Email addresses', name: 'Email ID', first: 'hr@company.com', other: 'Another email', add: 'Add another email', max: MAX_CONTACT_EMAILS, type: 'text', mode: 'email' },
   assignedTo: { label: 'Assigned to', name: 'Student', first: 'Student name', other: 'Another student', add: 'Add another student', max: MAX_STUDENTS, type: 'text', mode: 'text' },
 };
 
@@ -176,8 +176,8 @@ export function validateDraft(draft: FollowUpInput, original?: FollowUpInput): F
       }
     }
   });
-  if (!errors.email && unique(emails, (e) => e.toLowerCase()) > MAX_CONTACT_ENTRIES) {
-    errors.email = { message: `At most ${MAX_CONTACT_ENTRIES} addresses per job.` };
+  if (!errors.email && unique(emails, (e) => e.toLowerCase()) > MAX_CONTACT_EMAILS) {
+    errors.email = { message: `At most ${MAX_CONTACT_EMAILS} addresses per job.` };
   }
 
   const names: string[] = [];

@@ -17,7 +17,7 @@ import {
   shownCities,
 } from '@/lib/format';
 import { adderName } from '@/lib/addedJob';
-import type { Course, FollowUpInput, Job, JobsResponse } from '@/lib/types';
+import type { Course, FollowUpInput, FollowUpSave, Job, JobsResponse } from '@/lib/types';
 import {
   ContactIcons,
   draftFrom,
@@ -268,6 +268,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
   const notesErrorId = useId();
 
   const [draft, setDraft] = useState<FollowUpInput | null>(null); // null = not editing
+  const startedFrom = useRef<FollowUpInput | null>(null); // the details as this page showed them when editing began
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<{ message: string; detail: string } | null>(null); // not about one field
   const [saving, setSaving] = useState(false);
@@ -323,6 +324,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
   const startEditing = (field: FieldKey = 'phone', addAnother = false) => {
     if (editing || !mayEdit) return;
     const next = draftFrom(contact);
+    startedFrom.current = draftFrom(contact);
     if (field !== 'remarks' && addAnother && next[field].some(Boolean) && next[field].length < LISTS[field].max) next[field].push('');
     setDraft(next);
     setErrors({});
@@ -364,7 +366,9 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
     setErrors({});
     setFailure(null);
     try {
-      onSaved(await sendJson<Job>(`jobs/${job._id}/follow-up`, 'PUT', draft));
+      // With what the page showed (base), only this person's changes are saved: not undoing what others saved since.
+      const body: FollowUpSave = { ...draft, base: startedFrom.current ?? original };
+      onSaved(await sendJson<Job>(`jobs/${job._id}/follow-up`, 'PUT', body));
       setDraft(null);
       setJustSaved(true);
       setFocusOn('edit');

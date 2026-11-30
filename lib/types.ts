@@ -300,8 +300,8 @@ export interface JobContact {
   updatedAt: string | null; // when the typed-in details were last saved
 }
 
-// What PUT /api/jobs/:id/follow-up accepts: one box per phone number and per email (up to
-// MAX_CONTACT_ENTRIES each; empty boxes are ignored). Nothing entered clears a field.
+// What PUT /api/jobs/:id/follow-up accepts: one box per phone number (up to MAX_CONTACT_ENTRIES) and per email
+// (up to MAX_CONTACT_EMAILS); empty boxes are ignored. Nothing entered clears a field.
 export interface FollowUpInput {
   hrName: string[]; // one box per HR person
   hrProfile: string[]; // one box per profile link
@@ -312,7 +312,15 @@ export interface FollowUpInput {
   assignedTo: string[]; // one box per student
 }
 
-export const MAX_CONTACT_ENTRIES = 10; // the server's MAX_ENTRIES (api/followUp.js): numbers, emails, HR names, profile links
+// A save also sends `base`: the details as the page showed them when editing started. The server then makes only
+// this person's changes, on the job's details as they are now, so a page opened a while ago doesn't undo what
+// others saved since (30 Nov 2026).
+export interface FollowUpSave extends FollowUpInput {
+  base: FollowUpInput;
+}
+
+export const MAX_CONTACT_ENTRIES = 10; // the server's MAX_ENTRIES (api/followUp.js): numbers, HR names, profile links
+export const MAX_CONTACT_EMAILS = 20; // the server's MAX_EMAILS: emails (10 until 30 Nov 2026)
 export const MAX_STUDENTS = 20; // the server's MAX_STUDENTS
 
 export interface JobsResponse {

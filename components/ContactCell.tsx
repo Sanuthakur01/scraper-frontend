@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ApiError, sendJson } from '@/lib/api';
 import { formatNumber } from '@/lib/format';
 import { usePressAction } from '@/lib/pressAction';
-import type { Job } from '@/lib/types';
+import type { FollowUpInput, FollowUpSave, Job } from '@/lib/types';
 import {
   draftFrom,
   errorFromServer,
@@ -151,6 +151,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
   const [showAll, setShowAll] = useState(false);
   const cell = useRef<HTMLTableCellElement>(null);
   const boxes = useRef<Partial<Record<FieldKey, HTMLTextAreaElement | null>>>({});
+  const startedFrom = useRef<FollowUpInput | null>(null); // the details as this page showed them when editing began
   const pencil = useRef<HTMLButtonElement>(null);
   const baseId = useId();
 
@@ -169,6 +170,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
   // Opened: start from what is saved, cursor at the end of the first box, the editor in view.
   useEffect(() => {
     if (!editing) return;
+    startedFrom.current = draftFrom(job.contact);
     setTexts(originals);
     setFoundBy(savedFoundBy);
     setErrors({});
@@ -225,7 +227,9 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
     setErrors({});
     setFailure(null);
     try {
-      const saved = await sendJson<Job>(`jobs/${job._id}/follow-up`, 'PUT', draft);
+      // With what the page showed (base), only this person's changes are saved: not undoing what others saved since.
+      const body: FollowUpSave = { ...draft, base: startedFrom.current ?? draftFrom(job.contact) };
+      const saved = await sendJson<Job>(`jobs/${job._id}/follow-up`, 'PUT', body);
       onSaved(saved);
       onClose();
       setJustSaved(true);
