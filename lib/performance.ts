@@ -14,6 +14,7 @@ export const REMARKS: { id: RemarkStatus; label: string; tone: 'good' | 'warn' |
   { id: 'not-person', label: 'Not the correct person', tone: 'bad' },
   { id: 'cv-shared', label: 'CV shared', tone: 'good' },
   { id: 'no-openings', label: 'No openings', tone: 'neutral' },
+  { id: 'expired', label: 'Expired', tone: 'neutral' }, // the job is no longer open (or removed since)
   { id: 'other', label: 'Others', tone: 'accent' },
 ];
 

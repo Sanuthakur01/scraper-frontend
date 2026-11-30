@@ -3,14 +3,14 @@
 // it that no student has yet. A number can go to several students: its calls are counted one by one, the numbers
 // themselves once. How good the contacts are is read from the
 // feedback: "reached" = the call got through to the right person (CV shared, No openings); "wrong" = a wrong
-// number or email, or not the correct person; "not reached" = DNP, Busy or Switched off (call again); Others = in
-// the caller's own words.
+// number or email, or not the correct person; "not reached" = DNP, Busy or Switched off (call again); Expired = the
+// job is no longer open; Others = in the caller's own words.
 
 // Only types are imported, so the tests can run this file as it is (lib/review.test.mjs).
 import type { RemarkStatus, ReviewRow } from './types';
 
 // The remarks in the order the report lists them (performance.ts REMARKS): it breaks ties.
-export const REMARK_IDS: RemarkStatus[] = ['dnp', 'busy', 'switched-off', 'wrong', 'not-person', 'cv-shared', 'no-openings', 'other'];
+export const REMARK_IDS: RemarkStatus[] = ['dnp', 'busy', 'switched-off', 'wrong', 'not-person', 'cv-shared', 'no-openings', 'expired', 'other'];
 const istDay = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 10);
 
 const REACHED: RemarkStatus[] = ['cv-shared', 'no-openings'];

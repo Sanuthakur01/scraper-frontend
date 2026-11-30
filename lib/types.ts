@@ -388,7 +388,7 @@ export interface PerformanceRow {
 // The follow-up of one number or email with one student (PUT /api/outcomes): the student it was given to, and
 // how their call went. A number can go to several students, each with remarks of their own: a new remark is
 // added to the ones before (they stay); the latest counts.
-export type RemarkStatus = 'dnp' | 'busy' | 'switched-off' | 'wrong' | 'not-person' | 'cv-shared' | 'no-openings' | 'other';
+export type RemarkStatus = 'dnp' | 'busy' | 'switched-off' | 'wrong' | 'not-person' | 'cv-shared' | 'no-openings' | 'expired' | 'other';
 export interface RemarkEntry {
   status: RemarkStatus;
   note: string; // the words of an "Others" remark
