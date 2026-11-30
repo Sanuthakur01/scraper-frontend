@@ -144,6 +144,36 @@ export const ACTIVITY_PERIODS: Period[] = [
   { key: '30', days: 30, tab: 'Last 30 days', label: 'Last 30 days', title: 'Added in the last 30 days', previous: 'previous 30 days' },
 ];
 
+// ---------- Unique search ratio ----------
+
+// Company names that hide the company ("Confidential", "Undisclosed Company"): not one company, so each such job
+// is a company of its own, as is a job with no company name.
+const HIDDEN_COMPANIES = new Set(['', 'confidential', 'confidentiel', 'undisclosed', 'undisclosed company', 'not disclosed', 'company confidential']);
+
+// The company a number or email was found at, the same however it is spelled ("Acme Pvt Ltd" and "ACME Private
+// Limited": the server's companyKey; from a server without it, the name in lower case).
+export function companyOf(row: Pick<PerformanceRow, 'companyKey' | 'job'>) {
+  const key = row.companyKey ?? (row.job.company ?? '').trim().toLowerCase();
+  return HIDDEN_COMPANIES.has(key) ? `job:${row.job.id}` : key;
+}
+
+// A CV was shared on a number or email: one of its calls had the remark "CV shared", now or before it (a later
+// remark doesn't take it back, as with the points).
+export const cvEverShared = (row: Pick<PerformanceRow, 'outcomes'>) => followUpsOf(row).some((o) => remarkHistory(o).some((r) => r.status === 'cv-shared'));
+
+// The unique search ratio of some numbers and emails: the different companies they were found at (companyOf), and
+// of those, the ones with a CV shared on one of them so far. Found at 20 companies, a CV shared at 2 of them: 10%.
+export function searchRatioOf(rows: Pick<PerformanceRow, 'companyKey' | 'job' | 'outcomes'>[]) {
+  const companies = new Set<string>();
+  const withCv = new Set<string>();
+  for (const row of rows) {
+    const company = companyOf(row);
+    companies.add(company);
+    if (cvEverShared(row)) withCv.add(company);
+  }
+  return { companies: companies.size, cvCompanies: withCv.size };
+}
+
 export type Level = 'person' | 'course' | 'company' | 'job';
 export const LEVELS: Level[] = ['person', 'course', 'company', 'job'];
 
@@ -156,6 +186,8 @@ export interface Counts {
   remarked: number; // of total: with a remark
   cvShared: number; // the CVs shared in the period on contacts under it (teamCvShared), each student's call once
   points: number; // POINTS: 1.5 a phone number + 1 an email + 5 a CV shared
+  companies: number; // the different companies the numbers and emails were found at (searchRatioOf)
+  cvCompanies: number; // of those companies: the ones with a CV shared on one of them so far (the unique search ratio)
   sources: { source: string; count: number }[]; // where they were found (Found by), most first
 }
 
@@ -184,6 +216,7 @@ export function countsOf(rows: PerformanceRow[], cvShared: TeamCvShared[] = []):
     remarked: rows.filter((r) => followUpsOf(r).some((o) => o.status)).length,
     cvShared: cvShared.length,
     points: pointsOf({ phones, emails, cvShared: cvShared.length }),
+    ...searchRatioOf(rows),
     sources: sourcesOf(rows),
   };
 }
@@ -202,12 +235,14 @@ type Item = { row: PerformanceRow; event?: undefined } | { event: TeamCvShared; 
 const actorOf = (item: Item) => (item.row ? item.row.actor : item.event.finder);
 const jobOf = (item: Item) => (item.row ? item.row.job : item.event.job);
 
-// What an item is grouped by at each level. Companies ignore letter case and spaces around the name.
+// What an item is grouped by at each level. A company is one however it is spelled ("Acme Pvt Ltd" and "ACME
+// Private Limited": the server's companyKey, as in the unique search ratio); from a server without it, its name
+// ignoring letter case and spaces around it.
 function keyOf(item: Item, level: Level) {
   if (level === 'person') return actorOf(item).email.toLowerCase();
   const job = jobOf(item);
   if (level === 'course') return job.course ?? '';
-  if (level === 'company') return (job.company ?? '').trim().toLowerCase();
+  if (level === 'company') return (item.row ? item.row.companyKey : item.event.companyKey) ?? (job.company ?? '').trim().toLowerCase();
   return String(job.id);
 }
 

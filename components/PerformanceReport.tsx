@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useApi } from '@/lib/api';
 import { ROLE_LABELS, roleFrom } from '@/lib/access';
-import { COURSE_COLORS, formatDate, formatDateTime, formatNumber, formatUpdated, istDayOf, percent, periodFrom, periodParams, type Period } from '@/lib/format';
+import { COURSE_COLORS, formatDate, formatDateTime, formatNumber, formatUpdated, istDayOf, percent, periodFrom, periodParams, shareText, type Period } from '@/lib/format';
 import { ACTIVITY_PERIODS, allIds, buildTree, countsOf, cvSharedOn, formatPoints, hasRemark, hasStudent, needsRemark, outcomeKey, performanceCsv, POINTS, REMARKS, teamCvShared, type Counts, type PerfNode } from '@/lib/performance';
 import type { Meta, PerformanceResponse, PerformanceRow, RemarkStatus } from '@/lib/types';
 import { useFollowUps } from '@/lib/useFollowUps';
@@ -39,6 +39,37 @@ function mostlyFound(sources: Counts['sources'], total: number) {
         {top.length > 2
           ? `${top.length} sources, ${formatNumber(top[0].count)} each`
           : `${formatNumber(top[0].count)}${top.length > 1 ? ' each' : ''} of ${formatNumber(total)}`}
+      </span>
+    </span>
+  );
+}
+
+// "Unique search ratio" (lib/performance.ts searchRatioOf): of the different companies where the numbers and emails
+// were found, the share with a CV shared on one of them so far: "9.2%" over "35 of 382" (companies: in its tooltip).
+// A company's row says whether it is one of them; a job's, nothing (its company's row says).
+const RATIO_TITLE =
+  'Of the different companies where they found numbers and emails in this period (each company once, however it is spelled), the share where a CV has been shared on one of those numbers or emails so far. A job with no company name, or "Confidential", counts as its own company.';
+function searchRatio(counts: Pick<Counts, 'companies' | 'cvCompanies'>, level: PerfNode['level'] | 'all') {
+  if (level === 'job') return null;
+  if (!counts.companies) return <span className="muted">—</span>;
+  if (level === 'company') {
+    return counts.cvCompanies ? (
+      <span className="ratio-yes" title="A CV has been shared on a number or email they found here">
+        <CheckIcon size={13} />
+        CV shared
+      </span>
+    ) : (
+      <span className="muted" title="No CV shared yet on the numbers and emails they found here">
+        —
+      </span>
+    );
+  }
+  const companies = `${formatNumber(counts.companies)} ${counts.companies === 1 ? 'company' : 'companies'}`;
+  return (
+    <span className="ratio-cell" title={`A CV shared at ${formatNumber(counts.cvCompanies)} of the ${companies} where these numbers and emails were found`}>
+      <span className="ratio-pct">{shareText(counts.cvCompanies, counts.companies)}</span>
+      <span className="ratio-share">
+        {formatNumber(counts.cvCompanies)} of {formatNumber(counts.companies)}
       </span>
     </span>
   );
@@ -234,6 +265,7 @@ export default function PerformanceReport() {
           <td className="num">{formatNumber(node.jobs)}</td>
           <td className={`num given-col ${node.assigned ? '' : 'is-zero'}`}>{formatNumber(node.assigned)}</td>
           <td className={`num cv-col ${node.cvShared ? '' : 'is-zero'}`}>{formatNumber(node.cvShared)}</td>
+          <td className="num ratio-col">{searchRatio(node, node.level)}</td>
           <td className="num points-col">
             <span className={node.level === 'person' ? 'big-num' : 'strong'}>{formatPoints(node.points)}</span>
           </td>
@@ -265,6 +297,7 @@ export default function PerformanceReport() {
                 </td>
                 <td className={`num given-col ${hasStudent(row) ? '' : 'is-zero'}`}>{hasStudent(row) ? '1' : '—'}</td>
                 <td className={`num cv-col ${cvs.length ? '' : 'is-zero'}`}>{cvs.length ? formatNumber(cvs.length) : '—'}</td>
+                <td className="ratio-col" />
                 <td className="num points-col">{formatPoints(points)}</td>
                 <td className="found-col">{row.foundBy || NOT_RECORDED}</td>
               </tr>
@@ -293,6 +326,7 @@ export default function PerformanceReport() {
                 </td>
                 <td className={`num given-col ${e.student ? '' : 'is-zero'}`}>{e.student ? '1' : '—'}</td>
                 <td className="num cv-col">1</td>
+                <td className="ratio-col" />
                 <td className="num points-col">{formatPoints(POINTS.cvShared)}</td>
                 <td className="found-col">
                   <span className="muted">—</span>
@@ -363,7 +397,7 @@ export default function PerformanceReport() {
           }
           description={
             view === 'people'
-              ? "Most first. Each number and email counts once; one already in the job post doesn't count. CV shared: the CVs shared on them so far."
+              ? "Most first. Each number and email counts once; one already in the job post doesn't count. CV shared: the CVs shared on them so far. Unique search ratio: of the different companies they found contacts at, the share with a CV shared."
               : 'Every number and email once, newest first. Give each to one or more students and pick the remark on each call: each saves by itself.'
           }
           actions={
@@ -451,6 +485,9 @@ export default function PerformanceReport() {
                   <th scope="col" className="num cv-col" title="CVs shared in the period on numbers and emails they found: each student's call once, counted on the day the CV was shared">
                     CV shared
                   </th>
+                  <th scope="col" className="num ratio-col" title={RATIO_TITLE}>
+                    Unique search ratio
+                  </th>
                   <th
                     scope="col"
                     className="num points-col"
@@ -473,6 +510,7 @@ export default function PerformanceReport() {
                   <td className="num">{formatNumber(totals.jobs)}</td>
                   <td className={`num given-col ${totals.assigned ? '' : 'is-zero'}`}>{formatNumber(totals.assigned)}</td>
                   <td className={`num cv-col ${totals.cvShared ? '' : 'is-zero'}`}>{formatNumber(totals.cvShared)}</td>
+                  <td className="num ratio-col">{searchRatio(totals, 'all')}</td>
                   <td className="num points-col">
                     <span className="strong">{formatPoints(totals.points)}</span>
                   </td>

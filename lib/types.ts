@@ -413,6 +413,7 @@ export interface CvSharedEvent {
   by: { email: string; name: string }; // who recorded the remark
   student: string; // whose call ('' : a remark from before anyone had the number)
   job: ActivityEntry['job'];
+  companyKey?: string; // the job's company's key, as PerformanceRow's (absent from a server older than 30 Nov 2026)
   field: 'phone' | 'email';
   value: string;
   key: string;

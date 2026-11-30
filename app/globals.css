@@ -3911,6 +3911,49 @@ button.rank-row:disabled {
   width: auto;
 }
 
+/* "Unique search ratio": the share of the different companies searched with a CV shared ("9.2%"), and
+   "35 of 382" under it; a company's row: whether it is one of them. Its heading and "Given to students" take two
+   lines, so the table still fits the card with this column */
+.perf-table .ratio-col {
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-table thead th.given-col,
+.perf-table thead th.ratio-col {
+  white-space: normal;
+  min-width: 96px;
+}
+
+.perf-table .perf-leaf td.ratio-col {
+  width: auto;
+}
+
+.ratio-cell {
+  display: grid;
+  justify-items: end;
+  line-height: 1.3;
+}
+
+.ratio-pct {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ratio-share {
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ratio-yes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--good-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Each level is indented under the one above it (--depth: 0 for a person) */
 .perf-name {
   display: flex;
@@ -4151,6 +4194,7 @@ button.rank-row:disabled {
 /* Less room: the two long headings take two lines instead of widening their columns */
 @media (max-width: 1200px) {
   .perf-table thead th.given-col,
+  .perf-table thead th.ratio-col,
   .perf-table thead th.found-col {
     white-space: normal;
   }
