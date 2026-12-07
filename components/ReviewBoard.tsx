@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { apiUrl, ApiError, sendJson, useApi } from '@/lib/api';
 import { COURSE_COLORS, courseInitials, formatDate, formatDateTime, formatNumber, formatUpdated, istDayOf, periodFrom, periodParams, periodQuery, shareText, type Period } from '@/lib/format';
-import { ACTIVITY_PERIODS, csvCell, istStamp, REMARKS, remarkName } from '@/lib/performance';
+import { ACTIVITY_PERIODS, csvCell, istStamp, placesText, REMARKS, remarkName } from '@/lib/performance';
 import {
   byCourse,
   byFinder,
@@ -64,6 +64,10 @@ function hoursWords(hours: number | null | undefined) {
   return `in ${Math.round(hours / 24)} days`;
 }
 
+// "15 openings: Nagpur, Pune, Delhi, Indore and 11 more" for a number at several of a company's openings; '' for one.
+const openingsWords = (row: ReviewRow, shown = 4) =>
+  row.openings && row.openings.length > 1 ? `${formatNumber(row.openings.length)} openings: ${placesText(row.openings, shown)}` : '';
+
 const foundWords = (row: ReviewRow) =>
   row.found.source === 'team' && row.found.by
     ? personLabel(row.found.by)
@@ -78,6 +82,7 @@ function reviewCsv(rows: ReviewRow[], courseName: (id: string) => string) {
   const header = [
     'Given out (IST)', 'Given by', 'Student', 'Detail', 'Number or email', 'Company', 'Job', 'Course', 'Filtered / Non-filtered',
     'Found by', 'Added (IST)', 'Feedback', 'Feedback by', 'Feedback at (IST)', 'Hours to feedback', 'Remark now', 'All remarks (oldest first)',
+    'Openings (the same number)',
   ];
   const lines = rows.map((r) =>
     [
@@ -98,6 +103,7 @@ function reviewCsv(rows: ReviewRow[], courseName: (id: string) => string) {
       r.feedback?.hours != null ? r.feedback.hours.toFixed(1) : '',
       feedbackWords(r, r.now?.status, r.now?.note),
       (r.now?.history ?? []).map((h) => feedbackWords(r, h.status, h.note)).join(' → '),
+      openingsWords(r, Infinity),
     ]
       .map(csvCell)
       .join(','),
@@ -193,17 +199,21 @@ export default function ReviewBoard() {
     }
   };
 
-  // A remark added to a student's call: saved (added after the ones before, never replacing them), then the row shows
-  // what the server answered: every remark, and the feedback when the remark falls in the period.
+  // A remark added to a student's call: saved (added after the ones before, never replacing them) at each opening of
+  // the number the call is at, then the row shows what the server answered: every remark, and the feedback when the
+  // remark falls in the period.
   const addRemark = async (row: ReviewRow, patch: { status: RemarkStatus; note?: string }) => {
     if (!data) return;
     const base = data;
     setStay((st) => ({ filters, ids: new Set([...(st.filters === filters ? st.ids : []), row.id]) }));
     setSaves((sv) => ({ ...sv, [row.id]: { state: 'saving' } }));
     try {
-      const body = { job: row.job.id, field: row.field, value: row.value, student: row.student, status: patch.status, note: patch.status === 'other' ? (patch.note ?? '') : '' };
-      const answer = await sendJson<{ outcomes: ContactOutcome[] }>('outcomes', 'PUT', body);
-      const mine = answer.outcomes.find((o) => o.student.toLowerCase() === row.student.toLowerCase());
+      const jobs = row.openings && row.openings.length > 1 ? { jobs: row.openings.map((o) => o.id) } : {};
+      const body = { job: row.job.id, ...jobs, field: row.field, value: row.value, student: row.student, status: patch.status, note: patch.status === 'other' ? (patch.note ?? '') : '' };
+      const answer = await sendJson<{ outcomes: ContactOutcome[]; jobs?: Record<string, { outcomes: ContactOutcome[] }> }>('outcomes', 'PUT', body);
+      // The student's call as saved (at the row's job, else at another of its openings).
+      const lists = [answer.outcomes, ...Object.values(answer.jobs ?? {}).map((j) => j.outcomes)];
+      const mine = lists.flat().find((o) => o.student.toLowerCase() === row.student.toLowerCase());
       if (mine) {
         const now = { student: mine.student, status: mine.status, note: mine.note, history: mine.history };
         const latest = mine.history?.at(-1);
@@ -944,6 +954,11 @@ function ReviewLine({
           {row.job.course ? `${courseName(row.job.course)} · ` : ''}
           {row.job.title}
         </span>
+        {openingsWords(row) && (
+          <span className="review-sub" title={`The same ${row.field === 'phone' ? 'number' : 'email'}: ${openingsWords(row, Infinity)}. One call, its remark saved at each.`}>
+            {openingsWords(row)}
+          </span>
+        )}
         {opening?.problem && (
           <span className="review-sub review-problem" role="alert">
             {opening.problem}

@@ -2,19 +2,22 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { ApiError, sendJson } from './api';
-import { applyFollowUp, followUpBody, outcomeKey, type FollowUpOp } from './performance';
+import { applyFollowUp, followUpBody, outcomeKey, targetsOf, type FollowUpOp } from './performance';
 import type { ContactOutcome, PerformanceResponse, PerformanceRow } from './types';
 
 export type SaveState = { state: 'saving' | 'saved' | 'error'; message?: string };
 
 type Waiting = { id: number; op: FollowUpOp };
 type Entry = { confirmed: ContactOutcome[]; waiting: Waiting[] }; // the server's last answer, and the changes still on their way
+type Answer = { outcomes: ContactOutcome[]; jobs?: Record<string, { outcomes: ContactOutcome[] }> };
 
 // The follow-ups of GET /performance's numbers and emails, with the changes made on this page since it loaded:
 // shown at once, before the server answers. A number's saves go one after another, in the order they were made,
 // and what it shows is the server's last answer with the changes still on their way on top (one refused is just
 // left out). Loading the report again starts from what the server has. Used by the Performance report and the
 // Assign numbers page. onSaved: called once the server has taken a change (e.g. to count a CV shared at once).
+// A row standing for a number at several openings (numberRows) saves at them together: `openings`, sent in one
+// change (targetsOf). A student given a number they already have at another opening: the person is asked first.
 export function useFollowUps(data: PerformanceResponse | null, onSaved?: (row: PerformanceRow, op: FollowUpOp) => void) {
   const [changes, setChanges] = useState<{ base: PerformanceResponse | null; map: Record<string, Entry> }>({ base: null, map: {} });
   const [saves, setSaves] = useState<Record<string, SaveState | undefined>>({});
@@ -41,42 +44,79 @@ export function useFollowUps(data: PerformanceResponse | null, onSaved?: (row: P
     return [...names.values()].sort((a, b) => a.localeCompare(b));
   }, [data, added]);
 
-  const save = (row: PerformanceRow, op: FollowUpOp) => {
+  // openings: the rows the row stands for (itself first); the change is made at targetsOf them.
+  const save = (row: PerformanceRow, op: FollowUpOp, openings: PerformanceRow[] = [row]) => {
     if (!data) return;
     const base = data;
-    const key = outcomeKey(row);
+    const key = outcomeKey(row); // the row's saves go one after another; its save state shows on it
+    const targets = targetsOf(openings, op);
+    const keys = targets.map(outcomeKey);
     const id = ++lastId.current;
-    const original = base.rows.find((r) => outcomeKey(r) === key)?.outcomes ?? [];
     setChanges((c) => {
-      const map = c.base === base ? c.map : {};
-      const entry = map[key] ?? { confirmed: original, waiting: [] };
-      return { base, map: { ...map, [key]: { ...entry, waiting: [...entry.waiting, { id, op }] } } };
+      const map = c.base === base ? { ...c.map } : {};
+      for (const k of keys) {
+        const entry = map[k] ?? { confirmed: base.rows.find((r) => outcomeKey(r) === k)?.outcomes ?? [], waiting: [] };
+        map[k] = { ...entry, waiting: [...entry.waiting, { id, op }] };
+      }
+      return { base, map };
     });
-    // The change is done with: the server's answer (null: refused) replaces what it had.
-    const settle = (confirmed: ContactOutcome[] | null) =>
+    // The change is done with: the server's answer for each opening (null: refused) replaces what it had.
+    const settle = (answer: Answer | null) =>
       setChanges((c) => {
-        const entry = c.base === base ? c.map[key] : undefined;
-        if (!entry) return c; // loaded again since: the report shows what the server has
-        return { base, map: { ...c.map, [key]: { confirmed: confirmed ?? entry.confirmed, waiting: entry.waiting.filter((w) => w.id !== id) } } };
+        if (c.base !== base) return c; // loaded again since: the report shows what the server has
+        const map = { ...c.map };
+        targets.forEach((target, i) => {
+          const entry = map[keys[i]];
+          if (!entry) return;
+          const jobId = String(target.job.id);
+          const confirmed = answer?.jobs?.[jobId]?.outcomes ?? (jobId === String(targets[0].job.id) ? answer?.outcomes : undefined);
+          map[keys[i]] = { confirmed: confirmed ?? entry.confirmed, waiting: entry.waiting.filter((w) => w.id !== id) };
+        });
+        return { base, map };
       });
 
     if (!inFlight.current[key]) delete failed.current[key];
     inFlight.current[key] = (inFlight.current[key] ?? 0) + 1;
     setSaves((s) => ({ ...s, [key]: { state: 'saving' } }));
-    const finish = () => {
+    // declined: the person said not to give it again (nothing saved, nothing to say).
+    const finish = (declined: boolean) => {
       inFlight.current[key] -= 1;
       if (inFlight.current[key]) return;
       if (failed.current[key]) {
         setSaves((s) => ({ ...s, [key]: { state: 'error', message: failed.current[key] } }));
         return;
       }
+      if (declined) {
+        setSaves((s) => ({ ...s, [key]: undefined }));
+        return;
+      }
       setSaves((s) => ({ ...s, [key]: { state: 'saved' } }));
       setTimeout(() => setSaves((s) => (s[key]?.state === 'saved' ? { ...s, [key]: undefined } : s)), 2500);
     };
+    const body = {
+      job: targets[0].job.id,
+      ...(targets.length > 1 ? { jobs: targets.map((target) => target.job.id) } : {}),
+      field: row.field,
+      value: row.value,
+      ...followUpBody(op),
+    };
     const send = async () => {
+      let declined = false;
       try {
-        const answer = await sendJson<{ outcomes: ContactOutcome[] }>('outcomes', 'PUT', { job: row.job.id, field: row.field, value: row.value, ...followUpBody(op) });
-        settle(answer.outcomes ?? null);
+        let answer: Answer;
+        try {
+          answer = await sendJson<Answer>('outcomes', 'PUT', body);
+        } catch (err) {
+          // The student has it already at another opening (the server says where): given again only if asked for.
+          if (!(err instanceof ApiError && err.body?.code === 'already-has')) throw err;
+          if (!window.confirm(`${err.message}\n\nGive it to them again?`)) {
+            declined = true;
+            settle(null);
+            return;
+          }
+          answer = await sendJson<Answer>('outcomes', 'PUT', { ...body, again: true });
+        }
+        settle(answer);
         const named = 'add' in op ? op.add : 'remove' in op ? '' : op.student;
         if (named) setAdded((names) => (names.includes(named) ? names : [...names, named]));
         onSaved?.(row, op);
@@ -84,7 +124,7 @@ export function useFollowUps(data: PerformanceResponse | null, onSaved?: (row: P
         settle(null);
         failed.current[key] = `Not saved: ${err instanceof ApiError || err instanceof Error ? err.message : 'try again'}`;
       } finally {
-        finish();
+        finish(declined);
       }
     };
     queue.current[key] = (queue.current[key] ?? Promise.resolve()).then(send);

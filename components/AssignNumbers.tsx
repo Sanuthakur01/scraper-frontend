@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useId, useMemo, useState } from 'react';
 import { useApi } from '@/lib/api';
 import { formatDate, formatNumber, istDayOf, periodFrom, periodParams, periodQuery, type Period } from '@/lib/format';
-import { ACTIVITY_PERIODS, hasStudent, outcomeKey } from '@/lib/performance';
+import { ACTIVITY_PERIODS, hasStudent, numberRows, outcomeKey, type ContactRow, type NumberRow } from '@/lib/performance';
 import type { HotCompaniesResponse, HotCompany, Meta, PerformanceResponse, PerformanceRow } from '@/lib/types';
 import { useFollowUps } from '@/lib/useFollowUps';
 import { useAccess } from './AuthGate';
@@ -34,6 +34,9 @@ const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)}
 // numbers and emails alone, separated by commas. At the top, "Log an incoming call" (an HR called one of our
 // students): the numbers of the companies in our HR database that called in the last 7 days come first, marked with
 // a flame, also those added before the period (up to 30 days back), so other students can call them too.
+// The same number at a company's openings for a course, added the same day (a role posted city by city), is one
+// row with its openings' cities: given out once, a remark typed once, saved at each opening (numberRows). Giving a
+// student a number they already have at another opening asks first.
 export default function AssignNumbers() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -64,24 +67,24 @@ export default function AssignNumbers() {
   // The companies in our HR database that called one of our students lately, by key.
   const hotCompanies = useMemo(() => new Map((hotData?.companies ?? []).map((c) => [c.key, c])), [hotData]);
   const hotOf = (row: PerformanceRow): HotCompany | undefined => (row.companyKey ? hotCompanies.get(row.companyKey) : undefined);
-  // Every number and email once (the newest time it was added), the calling companies' first, and the ones no
-  // student has yet.
+  // Every number and email once (the newest time it was added to each opening; one row for its openings), the
+  // calling companies' first, and the ones no student has yet (at any of its openings).
   const contacts = useMemo(() => {
     const seen = new Map<string, PerformanceRow>();
     for (const row of rows) if (!seen.has(outcomeKey(row))) seen.set(outcomeKey(row), row);
     const all = [...seen.values()];
     const calling = (row: PerformanceRow) => Boolean(row.companyKey && hotCompanies.has(row.companyKey));
-    return [...all.filter(calling), ...all.filter((row) => !calling(row))];
+    return numberRows([...all.filter(calling), ...all.filter((row) => !calling(row))]);
   }, [rows, hotCompanies]);
   const inPeriod = useMemo(() => new Set((data?.rows ?? []).map(outcomeKey)), [data]);
   const waiting = contacts.filter((row) => !hasStudent(row));
 
   // Which numbers the list shows is worked out when a filter or the data changes, not when one is given out.
   const words = search.trim().toLowerCase();
-  const fits = (row: PerformanceRow) =>
+  const fits = (row: NumberRow) =>
     (!course || row.job.course === course) &&
     (kind === 'all' || row.field === kind) &&
-    (!words || [row.job.company, row.job.title, row.value].join(' ').toLowerCase().includes(words));
+    (!words || row.openings.some((r) => [r.job.company, r.job.title, r.value, ...(r.cities ?? [])].join(' ').toLowerCase().includes(words)));
   const filters = JSON.stringify([course, kind, words]);
   const [shown, setShown] = useState<{ filters: string; data: PerformanceResponse | null; keys: Set<string> } | null>(null);
   let keys = shown?.keys ?? new Set<string>();
@@ -119,8 +122,15 @@ export default function AssignNumbers() {
       return next;
     });
 
-  const followUps = (row: PerformanceRow) => (
-    <FollowUps row={row} listId={studentsId} save={saves[outcomeKey(row)]} onChange={(op) => save(row, op)} readOnly={!mayRecord} className="ci-followups" />
+  const followUps = (row: ContactRow) => (
+    <FollowUps
+      row={row}
+      listId={studentsId}
+      save={saves[outcomeKey(row)]}
+      onChange={(op) => save(row, op, row.openings)}
+      readOnly={!mayRecord}
+      className="ci-followups"
+    />
   );
 
   return (
@@ -135,7 +145,7 @@ export default function AssignNumbers() {
           </>
         }
         title="Assign numbers"
-        subtitle="The HR numbers and emails the team added that no student has yet. Give each one to a student, or to several: each saves by itself."
+        subtitle="The HR numbers and emails the team added that no student has yet. Give each one to a student, or to several: each saves by itself. A number at several openings of a company is one row, saved at all of them."
         actions={
           <PeriodTabs
             period={period}

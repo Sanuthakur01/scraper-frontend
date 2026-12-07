@@ -388,6 +388,7 @@ export interface PerformanceRow {
   value: string;
   key: string; // what the number/email is matched by (bare digits / lower case): rows of the same one share it
   companyKey?: string; // the job's company's key: the same company however it is spelled (Assign numbers' calling companies)
+  cities?: string[]; // the job's cities (none for a job removed since; absent from a server before 7 Dec 2026)
   outcomes: ContactOutcome[]; // its follow-ups: one per student it was given to, the first given first
   foundBy?: string; // where it was found ("Apollo": the job's Found by when it was added); '' = not recorded
   copied?: boolean; // copied from the same company's other job: not a new contact (sent only with ?copies=1)
@@ -449,12 +450,25 @@ export interface ReviewPerson {
 }
 // One number or email with one student it was given to (a number can go to several), or with no student: a
 // number the team added that nobody has yet, or a remark made on it before anyone was given it.
+// One of the openings a number is at on the Review board (the same number at a company's openings for a course,
+// added to them the same day, is one number): the job, with its cities.
+export interface ReviewOpening {
+  id: string;
+  set?: 'filtered' | 'nonfiltered';
+  title?: string;
+  company?: string;
+  course?: CourseId;
+  cities: string[];
+}
 export interface ReviewRow {
-  id: string; // job|field|key|student (lower case)
-  contact: string; // job|field|key: the number's rows share it
+  id: string; // the number and the student (lower case): unique
+  contact: string; // the number: its rows share it
   student: string; // '' = no student
-  withStudents: number; // how many students have the number now
+  withStudents: number; // how many students have the number now (at any of its openings)
   job: { id: string; set?: 'filtered' | 'nonfiltered'; title?: string; company?: string; course?: CourseId };
+  // The openings the student's calls on the number are at (a remark is saved at each), `job` first; absent from a
+  // server before 7 Dec 2026 (then one: the job).
+  openings?: ReviewOpening[];
   field: 'phone' | 'email';
   value: string; // as written
   key: string;

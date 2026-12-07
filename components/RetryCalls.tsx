@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useApi } from '@/lib/api';
 import { addDays, COURSE_COLORS, formatDate, formatNumber, formatTime, istDayOf } from '@/lib/format';
-import { contactsText, REMARKS, remarkName } from '@/lib/performance';
+import { contactsText, placesText, REMARKS, remarkName } from '@/lib/performance';
 import { retryCalls } from '@/lib/review';
 import type { Course, RemarkStatus, ReviewResponse, ReviewRow } from '@/lib/types';
 import type { Opening } from './ContactList';
@@ -137,6 +137,11 @@ export default function RetryCalls({
                     )}
                   </span>
                 </button>
+                {row.openings && row.openings.length > 1 && (
+                  <span className="ci-openings">
+                    {formatNumber(row.openings.length)} openings: {placesText(row.openings)}
+                  </span>
+                )}
                 {opening?.id === row.id && opening.problem && (
                   <span className="field-error" role="status">
                     {opening.problem}

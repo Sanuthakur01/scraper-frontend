@@ -1,7 +1,9 @@
 // The Review board's numbers (components/ReviewBoard.tsx), from GET /review's rows: each HR number or email
 // with each student it was given to (or whose call got feedback) in the period, and the numbers the team added in
 // it that no student has yet. A number can go to several students: its calls are counted one by one, the numbers
-// themselves once. How good the contacts are is read from the
+// themselves once. The same number at a company's openings for a course, added the same day (a role posted city by
+// city), is one number: one row per student, with its openings (the server puts them together). How good the
+// contacts are is read from the
 // feedback: "reached" = the call got through to the right person (CV shared, No openings); "wrong" = a wrong
 // number or email, or not the correct person; "not reached" = DNP, Busy or Switched off (call again); Expired = the
 // job is no longer open; Others = in the caller's own words.
@@ -294,7 +296,8 @@ export function matchesReview(row: ReviewRow, f: ReviewFilters) {
   const q = f.q.trim().toLowerCase();
   if (q) {
     const notes = row.now?.history?.map((r) => r.note) ?? [];
-    const text = [row.value, row.job.company, row.job.title, studentOf(row), row.feedback?.note, ...notes, row.given?.by.name, row.found.by?.name, row.found.by?.email]
+    const openings = (row.openings ?? []).flatMap((o) => [o.title, ...o.cities]); // "Nagpur" finds the number there too
+    const text = [row.value, row.job.company, row.job.title, ...openings, studentOf(row), row.feedback?.note, ...notes, row.given?.by.name, row.found.by?.name, row.found.by?.email]
       .join(' ')
       .toLowerCase();
     if (!text.includes(q)) return false;

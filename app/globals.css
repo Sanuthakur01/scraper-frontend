@@ -4604,6 +4604,14 @@ button.rank-row:disabled {
   color: var(--text-muted);
 }
 
+/* One number at several of a company's openings (one row): how many, and where. */
+.ci-openings {
+  display: block;
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 .ci-course {
   display: inline-flex;
   align-items: center;

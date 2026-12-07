@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fetchJob, JOB_NOT_STORED, OFFLINE } from '@/lib/api';
 import { COURSE_COLORS, formatDateTime, formatNumber, formatUpdated } from '@/lib/format';
-import { contactsText, outcomeKey } from '@/lib/performance';
+import { contactsText, outcomeKey, placesText, type ContactRow } from '@/lib/performance';
 import type { Course, HotCompany, Job, PerformanceRow } from '@/lib/types';
 import { CheckIcon, CloseIcon, CopyIcon, FlameIcon, MailIcon, PhoneIcon } from './Icons';
 import JobDetailsModal, { copyText, CopyButton } from './JobDetailsModal';
@@ -85,7 +85,8 @@ function TickBox({ checked, mixed = false, label, onTick }: { checked: boolean; 
 // two columns). Used by the Performance report's "All contacts" and the Assign numbers page. With `selected` and
 // `onSelect`, each row has a tick box (Shift-click ticks every row between it and the one clicked before) and
 // the header's ticks all the rows shown. hot: the company that called one of our students lately, for a row of
-// its numbers (marked with a flame and the call).
+// its numbers (marked with a flame and the call). A row standing for a number at several of a company's openings
+// (`openings`, Assign numbers) says how many and where; its job is the first of them.
 export default function ContactList({
   rows,
   courses,
@@ -96,11 +97,11 @@ export default function ContactList({
   onSelect,
   hot,
 }: {
-  rows: PerformanceRow[];
+  rows: ContactRow[];
   courses: Course[];
   opening: Opening | null;
   onOpenJob: (id: string, job: PerformanceRow['job']) => void;
-  followUps: (row: PerformanceRow) => ReactNode; // spans "Assigned to" and "Remark"
+  followUps: (row: ContactRow) => ReactNode; // spans "Assigned to" and "Remark"
   selected?: Set<string>; // outcomeKey of the rows ticked
   onSelect?: (keys: string[], on: boolean) => void;
   hot?: (row: PerformanceRow) => HotCompany | undefined;
@@ -169,6 +170,17 @@ export default function ContactList({
                   </span>
                 )}
               </span>
+              {row.openings && row.openings.length > 1 && (
+                <span
+                  className="ci-openings"
+                  title={`The same ${row.field === 'phone' ? 'number' : 'email'} at ${formatNumber(row.openings.length)} openings of this company: ${placesText(
+                    row.openings.map((r) => ({ cities: r.cities, title: r.job.title })),
+                    Infinity,
+                  )}. Given out once, saved at each.`}
+                >
+                  {formatNumber(row.openings.length)} openings: {placesText(row.openings.map((r) => ({ cities: r.cities, title: r.job.title })))}
+                </span>
+              )}
               {heat && (
                 <span className="hot-badge">
                   <FlameIcon size={15} className="hot-flame" />

@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useApi } from '@/lib/api';
 import { COURSE_COLORS, formatDate, formatDateTime, formatNumber, formatTime, istDayOf, periodFrom, periodParams } from '@/lib/format';
-import { ACTIVITY_PERIODS } from '@/lib/performance';
+import { ACTIVITY_PERIODS, placesText } from '@/lib/performance';
 import { isCvShared } from '@/lib/review';
 import type { Meta, ReviewPerson, ReviewResponse, ReviewRow } from '@/lib/types';
 import { useJobWindow } from './ContactList';
@@ -179,6 +179,11 @@ export default function CvShared() {
                               <strong>{row.job.company || 'Company not shown'}</strong>
                               <span>{row.job.title}</span>
                             </button>
+                            {row.openings && row.openings.length > 1 && (
+                              <span className="ci-openings">
+                                {formatNumber(row.openings.length)} openings: {placesText(row.openings)}
+                              </span>
+                            )}
                             {course && (
                               <span className="cv-course" style={{ '--course': COURSE_COLORS[course.id] } as CSSProperties}>
                                 <span className="dot" aria-hidden="true" />

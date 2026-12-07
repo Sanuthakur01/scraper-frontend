@@ -157,6 +157,56 @@ export function companyOf(row: Pick<PerformanceRow, 'companyKey' | 'job'>) {
   return HIDDEN_COMPANIES.has(key) ? `job:${row.job.id}` : key;
 }
 
+// ---------- One number at a company's openings ----------
+
+const istDay = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 10);
+
+// The same number or email at one company's openings for a course, added to them on the same IST day (a role posted
+// city by city, its number copied to each): one number, to give out once (GET /review puts its calls in one row the
+// same way). Added to the company's opening on another day (hiring again), it is a number of its own.
+export const numberKey = (row: Pick<PerformanceRow, 'companyKey' | 'job' | 'field' | 'key' | 'at'>) =>
+  [companyOf(row), row.job.course ?? '', row.field, row.key, istDay(row.at)].join('|');
+
+// A row that may stand for a number's openings (numberRows): `openings`, itself first.
+export type ContactRow = PerformanceRow & { openings?: PerformanceRow[] };
+export type NumberRow = PerformanceRow & { openings: PerformanceRow[] };
+
+// Each number once (numberKey), where its first row was: the opening it was found at (not copied) stands for it,
+// with the others after it by city, and `outcomes` the students who have it at any of them (each once, with their
+// follow-up as at the first opening that has them), so the row shows who has it.
+export function numberRows(rows: PerformanceRow[]): NumberRow[] {
+  const groups = new Map<string, PerformanceRow[]>();
+  for (const row of rows) {
+    const key = numberKey(row);
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  const placeOf = (row: PerformanceRow) => row.cities?.[0] ?? row.job.title ?? '';
+  return [...groups.values()].map((group) => {
+    const lead = group.find((row) => !row.copied) ?? group[0];
+    const openings = [lead, ...group.filter((row) => row !== lead).sort((a, b) => placeOf(a).localeCompare(placeOf(b)))];
+    const outcomes = new Map<string, ContactOutcome>();
+    for (const row of openings) for (const o of followUpsOf(row)) if (!outcomes.has(o.student.toLowerCase())) outcomes.set(o.student.toLowerCase(), o);
+    return { ...lead, outcomes: [...outcomes.values()], openings };
+  });
+}
+
+// The openings a change to a number's follow-ups is made at (PUT /outcomes does the same): a remark on a student's
+// call at the ones where they have it (at all of them when none: it is given to them first); anything else at all.
+export function targetsOf<T extends Pick<PerformanceRow, 'outcomes'>>(openings: T[], op: FollowUpOp): T[] {
+  if (!('status' in op) || !op.student) return openings;
+  const student = op.student.toLowerCase();
+  const theirs = openings.filter((row) => followUpsOf(row).some((o) => o.student.toLowerCase() === student));
+  return theirs.length ? theirs : openings;
+}
+
+// "Nagpur, Pune, Delhi and 12 more": where some openings are, each place once (one with no city: its job title).
+export function placesText(openings: { cities?: string[]; title?: string }[], shown = 4) {
+  const places = [...new Set(openings.map((o) => (o.cities?.length ? o.cities.join('/') : (o.title?.trim() ?? ''))).filter(Boolean))];
+  return places.length > shown ? `${places.slice(0, shown).join(', ')} and ${places.length - shown} more` : places.join(', ');
+}
+
 // A CV was shared on a number or email: one of its calls had the remark "CV shared", now or before it (a later
 // remark doesn't take it back, as with the points).
 export const cvEverShared = (row: Pick<PerformanceRow, 'outcomes'>) => followUpsOf(row).some((o) => remarkHistory(o).some((r) => r.status === 'cv-shared'));
