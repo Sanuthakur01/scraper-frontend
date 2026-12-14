@@ -204,6 +204,7 @@ export type LeftOutReason = 'big-company' | 'experience' | 'senior' | 'no-experi
 
 // GET /api/partners: employers with several openings in the last 90 days.
 export interface Partner {
+  contactSources?: Record<string, string>;
   key: string; // which jobs are this company's (companies/jobs?key=)
   name: string;
   openings: number;
@@ -380,6 +381,8 @@ export interface ActivityResponse {
 
 // GET /api/performance: one row per HR phone number or email a person added (server routes.js).
 export interface PerformanceRow {
+  emailAssignments?: { key: string; assigned: boolean }[];
+  assignedByOpening?: boolean;
   record: string; // the activity record it came from
   at: string;
   actor: { email: string; name?: string; role?: string | null };
@@ -418,6 +421,7 @@ export interface ContactOutcome {
 // added). finder: who added the number to the job, whose points it is (null: from the job post, copied from the
 // company's earlier job, or from before the record began: nobody's).
 export interface CvSharedEvent {
+  foundBy?: string;
   at: string;
   by: { email: string; name: string }; // who recorded the remark
   student: string; // whose call ('' : a remark from before anyone had the number)
@@ -461,6 +465,7 @@ export interface ReviewOpening {
   cities: string[];
 }
 export interface ReviewRow {
+  foundBy?: string;
   id: string; // the number and the student (lower case): unique
   contact: string; // the number: its rows share it
   student: string; // '' = no student
@@ -680,6 +685,8 @@ export interface ChatJobsCard {
 export interface ChatContactsCard {
   type: 'contacts';
   jobs: {
+    foundBy?: string;
+    primaryPlatform?: string;
     id: string;
     title: string;
     company: string;
@@ -696,7 +703,7 @@ export interface ChatContactsCard {
 export interface ChatFollowUpsCard {
   type: 'followups';
   total: number;
-  items: { jobId: string; job: string; company: string; course: CourseId; field: 'phone' | 'email'; contact: string; student: string; remark: string; addedBy: string; addedAt: string }[];
+  items: { foundBy?: string; jobId: string; job: string; company: string; course: CourseId; field: 'phone' | 'email'; contact: string; student: string; remark: string; addedBy: string; addedAt: string }[];
 }
 export type ChatCard = ChatJobsCard | ChatContactsCard | ChatFollowUpsCard;
 

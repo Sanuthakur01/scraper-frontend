@@ -1,5 +1,7 @@
 'use client';
 
+import { contactSourceClass } from '@/lib/contactSource';
+
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fetchJob, JOB_NOT_STORED, OFFLINE } from '@/lib/api';
 import { COURSE_COLORS, formatDateTime, formatNumber, formatUpdated } from '@/lib/format';
@@ -148,7 +150,7 @@ export default function ContactList({
                 {row.field === 'phone' ? <PhoneIcon size={13} /> : <MailIcon size={13} />}
                 <span className="sr-only">{row.field === 'phone' ? 'Phone' : 'Email'}</span>
               </span>
-              <span className="perf-value">{row.value}</span>
+              <span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span>
               <CopyButton value={row.value} what={row.field === 'phone' ? 'phone number' : 'email'} />
             </span>
             <span className="ci-job">

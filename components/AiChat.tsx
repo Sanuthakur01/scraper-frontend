@@ -1,5 +1,7 @@
 'use client';
 
+import { contactSourceClass } from '@/lib/contactSource';
+
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError, apiUrl, useApi } from '@/lib/api';
@@ -567,14 +569,14 @@ function Card({ card, courses, onOpenJob, onLink }: { card: ChatCard; courses: C
             )}
             {j.phones.map((p) => (
               <p key={p} className="ai-contact-line">
-                <PhoneIcon size={13} /> <a href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a>
+                <PhoneIcon size={13} /> <a className={contactSourceClass(j.fromPost.phone ? j.primaryPlatform : j.foundBy)} href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a>
                 <CopyButton value={p} what="phone number" />
                 {j.fromPost.phone && <span className="cell-source">post</span>}
               </p>
             ))}
             {j.emails.map((e) => (
               <p key={e} className="ai-contact-line">
-                <MailIcon size={13} /> <a href={`mailto:${e}`}>{e}</a>
+                <MailIcon size={13} /> <a className={contactSourceClass(j.fromPost.email ? j.primaryPlatform : j.foundBy)} href={`mailto:${e}`}>{e}</a>
                 <CopyButton value={e} what="email" />
                 {j.fromPost.email && <span className="cell-source">post</span>}
               </p>
@@ -606,7 +608,7 @@ function Card({ card, courses, onOpenJob, onLink }: { card: ChatCard; courses: C
           <li key={`${f.jobId}-${f.contact}`}>
             <span className="ai-followup-contact">
               {f.field === 'phone' ? <PhoneIcon size={12} /> : <MailIcon size={12} />}
-              <a href={f.field === 'phone' ? `tel:${f.contact.replace(/[^\d+]/g, '')}` : `mailto:${f.contact}`}>{f.contact}</a>
+              <a className={contactSourceClass(f.foundBy)} href={f.field === 'phone' ? `tel:${f.contact.replace(/[^\d+]/g, '')}` : `mailto:${f.contact}`}>{f.contact}</a>
             </span>
             <button type="button" className="ai-followup-job" onClick={() => onOpenJob(f.jobId, 'filtered')} title="Open this job">
               {f.company} · {f.job}

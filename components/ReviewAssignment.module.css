@@ -1,0 +1,29 @@
+.assignment {
+  margin-top: 8px;
+}
+
+.form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 180px;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: var(--text-footnote);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 var(--space-6) var(--space-4);
+}

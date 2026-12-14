@@ -1,5 +1,7 @@
 'use client';
 
+import { contactSourceClass } from '@/lib/contactSource';
+
 import { useState } from 'react';
 import { ApiError, sendJson } from '@/lib/api';
 import { formatDate, formatNumber, formatPosted } from '@/lib/format';
@@ -68,7 +70,7 @@ export function KnownHr({ job, mayEdit, onSaved, compact = false }: Props) {
       <p className="known-hr-title">HR known from this company</p>
       <ul className="known-hr-values" aria-label={`HR contact saved on another ${job.company ?? ''} job`}>
         {shown.map(({ kind, value }) => (
-          <li key={`${kind}-${value}`}>
+          <li key={`${kind}-${value}`} className={kind === 'phone' || kind === 'email' ? contactSourceClass(hr.foundBy) : undefined}>
             {kind === 'name' && (
               <>
                 <UserIcon size={12} />

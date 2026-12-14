@@ -48,7 +48,31 @@ export const outcomeKey = (row: Pick<PerformanceRow, 'job' | 'field' | 'key'>) =
 
 const followUpsOf = (row: Pick<PerformanceRow, 'outcomes'>) => row.outcomes ?? [];
 // Given to at least one student.
-export const hasStudent = (row: Pick<PerformanceRow, 'outcomes'>) => followUpsOf(row).some((o) => o.student);
+export const hasStudent = (row: Pick<PerformanceRow, 'outcomes' | 'assignedByOpening'>) => Boolean(row.assignedByOpening) || followUpsOf(row).some((o) => o.student);
+
+// Count all emails at an opening as assigned once at least two of its five or more
+// distinct emails have students. This changes counts/filters, never actual follow-ups.
+export function withEmailAssignments(rows: PerformanceRow[]): PerformanceRow[] {
+  const jobs = new Map<string, Map<string, boolean>>();
+  for (const row of rows) {
+    if (row.field !== 'email') continue;
+    const id = String(row.job.id);
+    if (!jobs.has(id)) jobs.set(id, new Map(row.emailAssignments?.map((email) => [email.key, email.assigned])));
+  }
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (row.field !== 'email' || seen.has(outcomeKey(row))) continue;
+    seen.add(outcomeKey(row));
+    const emails = jobs.get(String(row.job.id))!;
+    // A supplied list contains the opening's current emails, including outside the period.
+    if (!row.emailAssignments || emails.has(row.key)) emails.set(row.key, followUpsOf(row).some((o) => Boolean(o.student)));
+  }
+  return rows.map((row) => {
+    const emails = jobs.get(String(row.job.id));
+    const assignedByOpening = row.field === 'email' && Boolean(emails && emails.size >= 5 && [...emails.values()].filter(Boolean).length >= 2);
+    return { ...row, assignedByOpening };
+  });
+}
 // "No remark yet": no remark at all, or one of its students hasn't said how their call went (the server's too:
 // ai/tools.js needsRemark).
 export const needsRemark = (row: Pick<PerformanceRow, 'outcomes'>) =>
@@ -188,7 +212,7 @@ export function numberRows(rows: PerformanceRow[]): NumberRow[] {
     const openings = [lead, ...group.filter((row) => row !== lead).sort((a, b) => placeOf(a).localeCompare(placeOf(b)))];
     const outcomes = new Map<string, ContactOutcome>();
     for (const row of openings) for (const o of followUpsOf(row)) if (!outcomes.has(o.student.toLowerCase())) outcomes.set(o.student.toLowerCase(), o);
-    return { ...lead, outcomes: [...outcomes.values()], openings };
+    return { ...lead, assignedByOpening: openings.some((row) => row.assignedByOpening), outcomes: [...outcomes.values()], openings };
   });
 }
 

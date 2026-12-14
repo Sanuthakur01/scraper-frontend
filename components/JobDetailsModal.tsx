@@ -1,3 +1,4 @@
+import { contactSourceClass } from '@/lib/contactSource';
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, sendJson, useApi } from '@/lib/api';
@@ -159,6 +160,11 @@ function CompanyOpenings({
   const phones = [...new Set(others.flatMap((o) => splitList(o.contact.phone)))];
   const emails = [...new Set(others.flatMap((o) => splitList(o.contact.email)))];
 
+  const otherSource = (field: 'phone' | 'email', value: string) => {
+    const opening = others.find((o) => splitList(o.contact[field]).includes(value));
+    return opening?.contact[`${field}Source`] === 'posting' ? opening.primaryPlatform : opening?.contact.foundBy;
+  };
+
   let content: ReactNode;
   if (!company) content = <p className="modal-empty">The job post doesn&apos;t name the company.</p>;
   else if (state.error) content = <SectionError what="the company's other openings" error={state.error} onRetry={state.reload} />;
@@ -181,14 +187,14 @@ function CompanyOpenings({
               {phones.map((p) => (
                 <li key={p}>
                   <PhoneIcon size={12} />
-                  <a href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a>
+                  <a className={contactSourceClass(otherSource('phone', p))} href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a>
                   <CopyButton value={p} what="phone number" />
                 </li>
               ))}
               {emails.map((e) => (
                 <li key={e}>
                   <MailIcon size={12} />
-                  <a href={`mailto:${e}`}>{e}</a>
+                  <a className={contactSourceClass(otherSource('email', e))} href={`mailto:${e}`}>{e}</a>
                   <CopyButton value={e} what="email" />
                 </li>
               ))}
@@ -618,7 +624,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
                             <ul className="value-list">
                               {phones.map((p) => (
                                 <li key={p}>
-                                  <a href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a>
+                                  <a className={contactSourceClass(contact.phoneSource === 'posting' ? job.primaryPlatform : contact.foundBy)} href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a>
                                   <CopyButton value={p} what="phone number" />
                                 </li>
                               ))}
@@ -645,7 +651,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
                             <ul className="value-list">
                               {emails.map((e) => (
                                 <li key={e}>
-                                  <a href={`mailto:${e}`}>{e}</a>
+                                  <a className={contactSourceClass(contact.emailSource === 'posting' ? job.primaryPlatform : contact.foundBy)} href={`mailto:${e}`}>{e}</a>
                                   <CopyButton value={e} what="email" />
                                 </li>
                               ))}

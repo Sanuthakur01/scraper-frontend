@@ -1,5 +1,7 @@
 'use client';
 
+import { contactSourceClass } from '@/lib/contactSource';
+
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useState, type CSSProperties } from 'react';
@@ -297,7 +299,7 @@ export default function IncomingCalls() {
                             </th>
                             <td>
                               <span className="cv-contact">
-                                <span className="perf-value nowrap">{call.phone}</span>
+                                <span className={`perf-value nowrap ${contactSourceClass(call.source)}`}>{call.phone}</span>
                                 <CopyButton value={call.phone} what="phone number" />
                               </span>
                               {call.hrName && <span className="cv-sub">{call.hrName}</span>}

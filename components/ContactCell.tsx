@@ -1,5 +1,7 @@
 'use client';
 
+import { contactSourceClass } from '@/lib/contactSource';
+
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ApiError, sendJson } from '@/lib/api';
 import { formatNumber } from '@/lib/format';
@@ -381,7 +383,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
         {entries.length ? (
           <ul className={`cell-values ${fields.includes('remarks') ? 'is-note' : ''}`} aria-label={`${column.label} for ${job.title}`}>
             {visible.map(({ field, value }, i) => (
-              <li key={`${field}-${i}-${value}`}>
+              <li key={`${field}-${i}-${value}`} className={field === 'phone' || field === 'email' ? contactSourceClass(fromPost(field) ? job.primaryPlatform : savedFoundBy) : undefined}>
                 {(grouped || field === 'phone' || field === 'email') && (
                   <span className="cell-icon" aria-label={FIELD[field].label} role="img">
                     {FIELD[field].icon}

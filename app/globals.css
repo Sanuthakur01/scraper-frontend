@@ -10796,3 +10796,26 @@ textarea.contact-input.call-note {
   color: var(--text-primary);
   font-weight: 650;
 }
+
+/* Contact source colours stay legible in both dashboard themes. */
+.contact-source-naukri {
+  --contact-source-bg: #14532d;
+  --contact-source-text: #ffffff;
+}
+.contact-source-linkedin {
+  --contact-source-bg: #bbf7d0;
+  --contact-source-text: #14532d;
+}
+:is(.contact-source-naukri, .contact-source-linkedin):is(a, .perf-value, .review-contact-value, .gs-match > span),
+:is(.contact-source-naukri, .contact-source-linkedin) > a {
+  background: var(--contact-source-bg);
+  color: var(--contact-source-text);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-weight: 600;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}

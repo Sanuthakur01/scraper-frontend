@@ -1,5 +1,7 @@
 'use client';
 
+import { contactSourceClass } from '@/lib/contactSource';
+
 import Link from 'next/link';
 import { Fragment, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { useApi, useApiUrl } from '@/lib/api';
@@ -251,12 +253,12 @@ export default function Partners() {
                       <td className="nowrap muted">{formatDate(p.lastPosted)}</td>
                       <td className="contact-cell email">
                         {p.phones.map((phone) => (
-                          <a key={phone} className="contact-value" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>
+                          <a key={phone} className={`contact-value ${contactSourceClass(p.contactSources?.[phone])}`} href={`tel:${phone.replace(/[^\d+]/g, '')}`}>
                             {phone}
                           </a>
                         ))}
                         {p.emails.map((email) => (
-                          <a key={email} className="contact-value" href={`mailto:${email}`}>
+                          <a key={email} className={`contact-value ${contactSourceClass(p.contactSources?.[email])}`} href={`mailto:${email}`}>
                             {email}
                           </a>
                         ))}

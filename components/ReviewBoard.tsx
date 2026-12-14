@@ -1,5 +1,7 @@
 'use client';
 
+import { contactSourceClass } from '@/lib/contactSource';
+
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -36,6 +38,8 @@ import { RemarkAdd, SaveMark } from './FollowUpControls';
 import JobDetailsModal from './JobDetailsModal';
 import { CardHeader, PageError, PageHeader, PageSkeleton, SectionError } from './PageParts';
 import PeriodTabs from './PeriodTabs';
+import ReviewAssignment from './ReviewAssignment';
+import assignmentStyles from './ReviewAssignment.module.css';
 
 // The Review board: how good the HR contacts turn out. From the activity record, for a period of people's
 // work (the days end today): every HR number and email given to a student, who gave it to whom, the feedback on
@@ -137,6 +141,7 @@ export default function ReviewBoard() {
   const [detail, setDetail] = useState<Job | null>(null);
   const [opening, setOpening] = useState<{ id: string; problem: string } | null>(null);
   const list = useRef<HTMLElement>(null);
+  const [assignment, setAssignment] = useState<{ student: string; value: string } | null>(null);
 
   const mayRecord = useAccess()?.can('record-outcomes') ?? false;
   // Remarks added here since the board loaded: the rows they changed (until it loads again), each save's state, and
@@ -152,6 +157,7 @@ export default function ReviewBoard() {
     return edits.base === data ? all.map((row) => edits.rows[row.id] ?? row) : all;
   }, [data, edits]);
   const summary = useMemo(() => summaryOf(rows), [rows]);
+  const students = useMemo(() => [...new Map(rows.filter((row) => row.student).map((row) => [row.student.toLowerCase(), row.student])).values()].sort((a, b) => a.localeCompare(b)), [rows]);
   const filtered = useMemo(
     () => rows.filter((row) => matchesReview(row, filters) || (stay.filters === filters && stay.ids.has(row.id))),
     [rows, filters, stay],
@@ -163,6 +169,7 @@ export default function ReviewBoard() {
   if (shownKey !== periodKey) {
     setShownKey(periodKey);
     setShown(PAGE);
+    setAssignment(null);
   }
 
   if (meta.error) return <PageError title="Could not reach the server" error={meta.error} />;
@@ -514,6 +521,15 @@ export default function ReviewBoard() {
               )}
             </div>
             {data?.truncated && <p className="note-warning">Only the latest {formatNumber(rows.length)} are shown: choose a shorter period to see them all.</p>}
+            {assignment && (
+              <div className={assignmentStyles.notice}>
+                <span role="status">{assignment.value} assigned to {assignment.student}. Previous assignments and remarks are unchanged.</span>
+                <button type="button" className="btn btn-sm" onClick={() => {
+                  show({ q: assignment.value });
+                  if (data && data.to < today) router.push('/review?days=1');
+                }}>Show this contact{data && data.to < today ? ' today' : ''}</button>
+              </div>
+            )}
             {!data ? (
               <div className="company-jobs-loading" aria-busy="true" aria-label="Loading the numbers">
                 {[0, 1, 2].map((i) => (
@@ -545,6 +561,11 @@ export default function ReviewBoard() {
                           onOpen={() => openJob(row)}
                           // A student's call, while they still have the number: a remark can be added to it.
                           onRemark={mayRecord && row.student && row.now ? (patch) => addRemark(row, patch) : undefined}
+                          onAssigned={mayRecord ? (student) => {
+                            setAssignment({ student, value: row.value });
+                            setReload((n) => n + 1);
+                          } : undefined}
+                          students={students}
                           save={saves[row.id]}
                         />
                       ))}
@@ -923,6 +944,8 @@ function ReviewLine({
   opening,
   onOpen,
   onRemark,
+  onAssigned,
+  students,
   save,
 }: {
   row: ReviewRow;
@@ -930,6 +953,8 @@ function ReviewLine({
   opening: { problem: string } | null;
   onOpen: () => void;
   onRemark?: (patch: { status: RemarkStatus; note?: string }) => void;
+  onAssigned?: (student: string) => void;
+  students: string[];
   save?: SaveState;
 }) {
   const remark = row.feedback ? feedbackWords(row, row.feedback.status, row.feedback.note) : '';
@@ -939,7 +964,7 @@ function ReviewLine({
   return (
     <tr>
       <td className="review-contact">
-        <span className="review-contact-value">
+        <span className={`review-contact-value ${contactSourceClass(row.foundBy)}`}>
           {row.field === 'phone' ? <PhoneIcon size={13} /> : <MailIcon size={13} />}
           {row.value}
         </span>
@@ -997,6 +1022,7 @@ function ReviewLine({
             )}
           </>
         )}
+        {onAssigned && <ReviewAssignment row={row} students={students} onAssigned={onAssigned} />}
       </td>
       <td>
         {row.feedback ? (

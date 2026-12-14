@@ -1,5 +1,7 @@
 'use client';
 
+import { contactSourceClass } from '@/lib/contactSource';
+
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useApi } from '@/lib/api';
@@ -286,7 +288,7 @@ export default function PerformanceReport() {
                       {row.field === 'phone' ? <PhoneIcon size={13} /> : <MailIcon size={13} />}
                       {row.field === 'phone' ? 'Phone' : 'Email'}
                     </span>
-                    <span className="perf-value">{row.value}</span>
+                    <span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span>
                     <time className="muted perf-time" dateTime={row.at} title={formatDateTime(row.at)}>
                       added {formatUpdated(row.at)}
                     </time>
@@ -316,7 +318,7 @@ export default function PerformanceReport() {
                       <CheckIcon size={13} />
                       CV shared
                     </span>
-                    <span className="perf-value">{e.value}</span>
+                    <span className={`perf-value ${contactSourceClass(e.foundBy)}`}>{e.value}</span>
                     <time className="muted perf-time" dateTime={e.at} title={formatDateTime(e.at)}>
                       {e.student ? `${e.student}'s call · ` : ''}
                       {formatUpdated(e.at)}

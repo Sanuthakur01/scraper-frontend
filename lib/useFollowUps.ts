@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { ApiError, sendJson } from './api';
-import { applyFollowUp, followUpBody, outcomeKey, targetsOf, type FollowUpOp } from './performance';
+import { applyFollowUp, withEmailAssignments, followUpBody, outcomeKey, targetsOf, type FollowUpOp } from './performance';
 import type { ContactOutcome, PerformanceResponse, PerformanceRow } from './types';
 
 export type SaveState = { state: 'saving' | 'saved' | 'error'; message?: string };
@@ -30,11 +30,11 @@ export function useFollowUps(data: PerformanceResponse | null, onSaved?: (row: P
   const rows = useMemo(() => {
     const all = data?.rows ?? [];
     const map = changes.base === data ? changes.map : null;
-    if (!map) return all;
-    return all.map((row) => {
+    if (!map) return withEmailAssignments(all);
+    return withEmailAssignments(all.map((row) => {
       const entry = map[outcomeKey(row)];
       return entry ? { ...row, outcomes: entry.waiting.reduce((list, w) => applyFollowUp(list, w.op), entry.confirmed) } : row;
-    });
+    }));
   }, [data, changes]);
 
   // Every student named so far, each once (in any case), A–Z.

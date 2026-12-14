@@ -1,5 +1,7 @@
 'use client';
 
+import { contactSourceClass } from '@/lib/contactSource';
+
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { apiUrl } from '@/lib/api';
 import { COURSE_COLORS, formatNumber, LEFT_OUT_LABELS } from '@/lib/format';
@@ -293,7 +295,7 @@ export default function GlobalSearch({ courses }: { courses: Course[] }) {
               <span key={`${m.field}-${m.value}`} className="gs-match">
                 {k > 0 && <span className="gs-sep" aria-hidden="true" />}
                 <span className="sr-only">{FIELD_NAME[m.field]}: </span>
-                <Marked text={m.value} q={q} />
+                <span className={m.field === 'hrName' ? undefined : contactSourceClass(hit.job.contact[`${m.field}Source`] === 'posting' ? hit.job.primaryPlatform : hit.job.contact.foundBy)}><Marked text={m.value} q={q} /></span>
               </span>
             ))}
           </span>
