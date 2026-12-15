@@ -48,7 +48,7 @@ export function filtersFromAddress(params: { get(name: string): string | null })
   return found;
 }
 
-// Shows the jobs behind a number: on a course page in its job list, on the dashboard in a side panel
+// Shows the jobs behind a number: in the course or dashboard job table
 // (title says what was clicked).
 export type ShowJobs = (filters: Partial<JobFilters>, title: string) => void;
 

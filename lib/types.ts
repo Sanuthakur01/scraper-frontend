@@ -1,3 +1,5 @@
+export interface StarredContact { field: 'phone' | 'email'; key: string }
+
 // Shapes of the Express API responses (server/src/api/routes.js).
 
 import type { DataView } from './dataView';
@@ -149,6 +151,7 @@ export interface SkillGapsResponse {
 }
 
 export interface Job {
+  starredContact?: StarredContact | null;
   _id: string;
   title: string;
   company?: string;
@@ -380,7 +383,10 @@ export interface ActivityResponse {
 }
 
 // GET /api/performance: one row per HR phone number or email a person added (server routes.js).
+export type OpeningContact = Omit<PerformanceRow, 'actor' | 'record' | 'at'>;
+
 export interface PerformanceRow {
+  starredContact?: StarredContact | null;
   emailAssignments?: { key: string; assigned: boolean }[];
   assignedByOpening?: boolean;
   record: string; // the activity record it came from
@@ -465,6 +471,7 @@ export interface ReviewOpening {
   cities: string[];
 }
 export interface ReviewRow {
+  starredContact?: StarredContact | null;
   foundBy?: string;
   id: string; // the number and the student (lower case): unique
   contact: string; // the number: its rows share it

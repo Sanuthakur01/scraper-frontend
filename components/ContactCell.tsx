@@ -1,8 +1,10 @@
 'use client';
 
+import StarContact from './StarContact';
+
 import { contactSourceClass } from '@/lib/contactSource';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { ApiError, sendJson } from '@/lib/api';
 import { formatNumber } from '@/lib/format';
 import { usePressAction } from '@/lib/pressAction';
@@ -95,17 +97,17 @@ function onlyFields(errors: FieldErrors, fields: ErrorKey[]) {
 }
 
 // One value as shown: a number to call, an address to write to, a profile to open, or text.
-function Value({ field, value }: { field: FieldKey; value: string }) {
+function Value({ field, value, children, ...props }: { field: FieldKey; value: string } & HTMLAttributes<HTMLElement>) {
   if (field === 'phone')
     return (
-      <a href={`tel:${value.replace(/[^\d+]/g, '')}`} title={`Call ${value}`}>
-        {value}
+      <a {...props} href={`tel:${value.replace(/[^\d+]/g, '')}`} title={`Call ${value}`}>
+        {value}{children}
       </a>
     );
   if (field === 'email')
     return (
-      <a href={`mailto:${value}`} title={`Write to ${value}`}>
-        {value}
+      <a {...props} href={`mailto:${value}`} title={`Write to ${value}`}>
+        {value}{children}
       </a>
     );
   if (field === 'hrProfile')
@@ -389,7 +391,11 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
                     {FIELD[field].icon}
                   </span>
                 )}
-                <Value field={field} value={value} />
+                {field === 'phone' || field === 'email' ? (
+                  <StarContact jobId={job._id} field={field} value={value} starredContact={job.starredContact} onSaved={onSaved}>
+                    <Value field={field} value={value} />
+                  </StarContact>
+                ) : <Value field={field} value={value} />}
               </li>
             ))}
             {entries.length > shownCount && (
@@ -407,7 +413,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
           </ul>
         ) : column.key === 'contact' && job.sameCompany?.hr ? (
           <KnownHr job={job} mayEdit={mayEdit} onSaved={onSaved} compact />
-        ) : (
+        ) : column.key === 'assignedTo' && mayEdit ? null : (
           <span className="cell-empty" aria-label={`No ${column.label.toLowerCase()} yet`}>
             —
           </span>
@@ -418,7 +424,12 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
             <span className="sr-only">Saved</span>
           </span>
         )}
-        {mayEdit && (
+        {mayEdit && column.key === 'assignedTo' && (
+          <button ref={pencil} type="button" className="btn-link cell-edit assign-student" aria-haspopup="dialog" onClick={onEdit} aria-label={`Assign and review contacts for ${job.title}`}>
+            <UsersIcon size={14} /> Assign &amp; review
+          </button>
+        )}
+        {mayEdit && column.key !== 'assignedTo' && (
           <button ref={pencil} type="button" className="cell-edit" onClick={onEdit} title={action} aria-label={`${action} for ${job.title}`}>
             <PencilIcon size={13} />
           </button>

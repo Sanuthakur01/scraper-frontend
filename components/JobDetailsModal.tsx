@@ -1,3 +1,4 @@
+import StarContact from './StarContact';
 import { contactSourceClass } from '@/lib/contactSource';
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -430,9 +431,9 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
             {companyInitials(job.company)}
           </span>
           <div className="job-modal-heading">
-            <p className="job-modal-eyebrow">Company</p>
-            <h2 id={titleId}>{job.company || 'Company not shown'}</h2>
-            <p className="job-modal-job">{job.title}</p>
+            <p className="job-modal-eyebrow">Opening details</p>
+            <h2 id={titleId}>{job.title}</h2>
+            <p className="job-modal-job">{job.company || 'Company not shown'}</p>
             <div className="job-modal-tags">
               {course && (
                 <span className="meta-pill">
@@ -462,7 +463,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
                 icon={<PhoneIcon size={16} />}
                 id={contactId}
                 title="HR contact & follow-up"
-                note={editing ? 'Up to 10 of each: HR names, profile links, numbers and emails; up to 20 students' : 'Typed in by your team, or found in the job post'}
+                note={editing ? 'Assign students and record reviews from Review contacts in Openings.' : 'Typed in by your team, or found in the job post'}
               >
                 {justSaved && (
                   <span className="saved-pill" role="status">
@@ -473,7 +474,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
 
               {editing ? (
                 <fieldset className="edit-form" disabled={saving}>
-                  <legend className="sr-only">HR contact, students and notes for {job.title}</legend>
+                  <legend className="sr-only">HR contact and notes for {job.title}</legend>
                   {failure && (
                     <div className="form-alert" role="alert">
                       <AlertIcon size={16} />
@@ -483,7 +484,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
                       </div>
                     </div>
                   )}
-                  {LIST_ORDER.map((key) => (
+                  {LIST_ORDER.filter((key) => key !== 'assignedTo').map((key) => (
                     <Fragment key={key}>
                       <div className="edit-field">
                         <span className="edit-label" id={labelIds[key]}>
@@ -624,7 +625,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
                             <ul className="value-list">
                               {phones.map((p) => (
                                 <li key={p}>
-                                  <a className={contactSourceClass(contact.phoneSource === 'posting' ? job.primaryPlatform : contact.foundBy)} href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a>
+                                  <StarContact jobId={job._id} field="phone" value={p} starredContact={job.starredContact} onSaved={onSaved}><a className={contactSourceClass(contact.phoneSource === 'posting' ? job.primaryPlatform : contact.foundBy)} href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a></StarContact>
                                   <CopyButton value={p} what="phone number" />
                                 </li>
                               ))}
@@ -651,7 +652,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
                             <ul className="value-list">
                               {emails.map((e) => (
                                 <li key={e}>
-                                  <a className={contactSourceClass(contact.emailSource === 'posting' ? job.primaryPlatform : contact.foundBy)} href={`mailto:${e}`}>{e}</a>
+                                  <StarContact jobId={job._id} field="email" value={e} starredContact={job.starredContact} onSaved={onSaved}><a className={contactSourceClass(contact.emailSource === 'posting' ? job.primaryPlatform : contact.foundBy)} href={`mailto:${e}`}>{e}</a></StarContact>
                                   <CopyButton value={e} what="email" />
                                 </li>
                               ))}
@@ -692,14 +693,9 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
                                 </li>
                               ))}
                             </ul>
-                            {mayEdit && contact.assignedTo.length < LISTS.assignedTo.max && (
-                              <button type="button" className="btn-link add-another" onClick={() => startEditing('assignedTo', true)}>
-                                Add another student
-                              </button>
-                            )}
                           </>
                         ) : (
-                          <AddButton allowed={mayEdit} onClick={() => startEditing('assignedTo')}>Assign students</AddButton>
+                          <span className="muted">Use Review contacts in Openings to assign a phone or email.</span>
                         )}
                       </dd>
                     </div>

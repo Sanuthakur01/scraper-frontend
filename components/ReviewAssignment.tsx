@@ -76,7 +76,7 @@ export default function ReviewAssignment({ row, students, onAssigned }: {
             list={`${id}-students`}
             value={student}
             onChange={(event) => setStudent(event.target.value)}
-            placeholder="Choose or type a student"
+            placeholder="Search student names"
             maxLength={60}
             autoComplete="off"
             autoFocus
@@ -86,7 +86,7 @@ export default function ReviewAssignment({ row, students, onAssigned }: {
           <datalist id={`${id}-students`}>
             {students.map((name) => <option key={name.toLowerCase()} value={name} />)}
           </datalist>
-          <span className={styles.hint}>Previous assignments and remarks stay unchanged.</span>
+          <span className={styles.hint}>Student name only. Add the review after assigning.</span>
           <div className={styles.actions}>
             <button type="submit" className="btn btn-sm btn-primary" disabled={saving || !student.trim()}>
               {saving ? 'Assigning…' : 'Assign'}

@@ -75,6 +75,7 @@ export default function CompanyJobs({ companyKey, courses, days, all = false, la
         <table className="data-table company-jobs-table">
           <thead>
             <tr>
+              <th className="row-index" scope="col" aria-label="Index">#</th>
               <th scope="col">Job</th>
               <th scope="col">Course</th>
               <th scope="col">Experience</th>
@@ -84,10 +85,11 @@ export default function CompanyJobs({ companyKey, courses, days, all = false, la
             </tr>
           </thead>
           <tbody>
-            {shown.map((job) => {
+            {shown.map((job, index) => {
               const summary = contactSummary(job.contact);
               return (
                 <tr key={job._id}>
+                  <td className="row-index">{index + 1}</td>
                   <td className="job-cell">
                     <button type="button" className="company-job-open" onClick={() => setDetail(job)} aria-haspopup="dialog" title="Open: HR details, students, notes and job details">
                       {job.title}

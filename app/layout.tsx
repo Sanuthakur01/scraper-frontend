@@ -3,7 +3,7 @@ import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 import AppHeader from '@/components/AppHeader';
 import AiChat from '@/components/AiChat';
-import AuthGate from '@/components/AuthGate';
+import AuthGate, { AdminOnly } from '@/components/AuthGate';
 import { DataViewProvider } from '@/lib/dataView';
 import './globals.css';
 
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <DataViewProvider>
             <AppHeader />
             {children}
-            <AiChat />
+            <AdminOnly><AiChat /></AdminOnly>
           </DataViewProvider>
         </AuthGate>
         <footer className="app-footer">

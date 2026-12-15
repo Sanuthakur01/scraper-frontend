@@ -71,7 +71,7 @@ export function useApiUrl() {
 // skip: don't fetch (yet), e.g. when a value the request needs is missing. auth: send the person's
 // sign-in (for data only signed-in people may read, e.g. the activity record). reload() fetches again,
 // for "Try again" after an error (with a fresh sign-in token).
-export function useApi<T>(path: string, params?: QueryParams, { skip = false, auth = false }: { skip?: boolean; auth?: boolean } = {}): ApiState<T> {
+export function useApi<T>(path: string, params?: QueryParams, { skip = false, auth = true }: { skip?: boolean; auth?: boolean } = {}): ApiState<T> {
   const { view, ready } = useDataView();
   const url = apiUrl(path, { ...params, ...viewParam(view) });
   const [state, setState] = useState<ApiState<T> & { view?: DataView }>({ data: null, error: null, loading: true });

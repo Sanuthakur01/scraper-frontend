@@ -23,6 +23,7 @@ export default function PlatformTable({ courses, state, onSelect }: { courses: C
       <table className="data-table numeric">
         <thead>
           <tr>
+            <th className="row-index" scope="col" aria-label="Index">#</th>
             <th scope="col">Platform</th>
             {courses.map((c) => (
               <th scope="col" key={c.id}>
@@ -33,8 +34,9 @@ export default function PlatformTable({ courses, state, onSelect }: { courses: C
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <tr key={row.platform}>
+              <td className="row-index">{index + 1}</td>
               <th scope="row">{row.platform}</th>
               {courses.map((c) => (
                 <td key={c.id}>
@@ -54,6 +56,7 @@ export default function PlatformTable({ courses, state, onSelect }: { courses: C
         </tbody>
         <tfoot>
           <tr>
+            <td className="row-index" />
             <th scope="row">All platforms</th>
             {courses.map((c) => (
               <td key={c.id}>

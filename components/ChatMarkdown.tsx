@@ -38,6 +38,7 @@ export default function ChatMarkdown({ text, onLink }: { text: string; onLink: (
           <table>
             <thead>
               <tr>
+                <th className="row-index" scope="col" aria-label="Index">#</th>
                 {block.head.map((h, j) => (
                   <th key={j}>
                     <Inline text={h} onLink={onLink} />
@@ -48,6 +49,7 @@ export default function ChatMarkdown({ text, onLink }: { text: string; onLink: (
             <tbody>
               {block.rows.map((row, r) => (
                 <tr key={r}>
+                  <td className="row-index">{r + 1}</td>
                   {row.map((c, j) => (
                     <td key={j}>
                       <Inline text={c} onLink={onLink} />

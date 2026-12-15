@@ -237,6 +237,7 @@ export default function CourseDetail({ courseId }: { courseId: CourseId }) {
               <table className="data-table">
                 <thead>
                   <tr>
+                    <th className="row-index" scope="col" aria-label="Index">#</th>
                     <th scope="col">Site</th>
                     <th scope="col" className="num">
                       Jobs
@@ -250,8 +251,9 @@ export default function CourseDetail({ courseId }: { courseId: CourseId }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {d.platforms.map((p) => (
+                  {d.platforms.map((p, index) => (
                     <tr key={p.platform}>
+                      <td className="row-index">{index + 1}</td>
                       <th scope="row">{p.platform}</th>
                       <td className="num">
                         <span className="cell-bar">
@@ -270,6 +272,7 @@ export default function CourseDetail({ courseId }: { courseId: CourseId }) {
                 </tbody>
                 <tfoot>
                   <tr>
+                    <td className="row-index" />
                     <th scope="row">All sites</th>
                     <td className="num">
                       <CountButton count={d.total} label="All new jobs" onClick={() => showJobs({})} />

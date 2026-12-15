@@ -47,15 +47,16 @@ interface Props {
   courses: Course[];
   state: ApiState<Summary>;
   period: Period;
+  onCourse?: (course: Course) => void;
   onShowAll: () => void; // "All courses" was clicked: show every new job of the period
   sre?: ApiState<RoleJobsResponse>; // the period's SRE openings: a sixth tile, opening the SRE Openings page
 }
 
-// The headline numbers: all courses together (it shows those jobs in the side panel), then one
+// The headline numbers: all courses together (it filters the openings table), then one
 // colour-coded card per course (its share of all new jobs, the change vs the previous period when it
 // can be compared) that opens its page, and the SRE Openings tile (its share of Production Support)
 // that opens the SRE Openings page.
-export default function StatTiles({ courses, state, period, onShowAll, sre }: Props) {
+export default function StatTiles({ courses, state, period, onShowAll, onCourse, sre }: Props) {
   const current = state.data?.current ?? {};
   // Until the numbers arrive (first load, or after the Filtered / Non-filtered switch): a dash, never 0.
   const shown = (n: number) => (state.data ? formatNumber(n) : '—');
@@ -88,14 +89,13 @@ export default function StatTiles({ courses, state, period, onShowAll, sre }: Pr
       </button>
       {courses.map((course) => {
         const count = current[course.id] ?? 0;
-        return (
-          <Link
-            className="kpi kpi-course"
-            key={course.id}
-            href={`/course/${course.id}?${periodQuery(period)}`}
-            style={{ '--course': COURSE_COLORS[course.id] } as CSSProperties}
-            aria-label={`${course.name}: ${formatNumber(count)} new jobs, ${percent(count, total)} of all${state.data ? said(count, previous[course.id] ?? 0, period.previous, comparable) : ''}. Open the course page`}
-          >
+        const props = {
+          className: "kpi kpi-course",
+          style: { '--course': COURSE_COLORS[course.id] } as CSSProperties,
+          'aria-label': `${course.name}: ${formatNumber(count)} new jobs, ${percent(count, total)} of all${state.data ? said(count, previous[course.id] ?? 0, period.previous, comparable) : ''}. ${onCourse ? 'Show jobs' : 'Open the course page'}`,
+        };
+        const content = (
+          <>
             <div className="kpi-top">
               <span className="kpi-badge" aria-hidden="true">
                 {courseInitials(course.name)}
@@ -113,7 +113,12 @@ export default function StatTiles({ courses, state, period, onShowAll, sre }: Pr
               {percent(count, total)} of all
             </div>
             {state.data && <Delta current={count} previous={previous[course.id] ?? 0} label={period.previous} comparable={comparable} quiet />}
-          </Link>
+          </>
+        );
+        return onCourse ? (
+          <button key={course.id} type="button" {...props} onClick={() => onCourse(course)}>{content}</button>
+        ) : (
+          <Link key={course.id} {...props} href={`/course/${course.id}?${periodQuery(period)}`}>{content}</Link>
         );
       })}
       {sre && <SreTile sre={sre} productionSupport={state.data ? (current['production-support'] ?? 0) : null} period={period} />}

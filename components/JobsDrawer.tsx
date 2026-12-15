@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import CsvDownload from './CsvDownload';
 import { useApi, useApiUrl } from '@/lib/api';
 import { COURSE_COLORS, formatExperience, formatNumber, formatPosted, LEFT_OUT_LABELS, listingOrder, listingTitle, periodParams, shownCities, type Period } from '@/lib/format';
 import type { JobFilters } from '@/lib/jobFilters';
@@ -65,9 +66,9 @@ function Panel({ view, period, courses, onClose }: { view: JobsView; period: Per
             <p className="drawer-count">{data ? `${formatNumber(data.total)} ${data.total === 1 ? 'job' : 'jobs'}` : 'Loading…'}</p>
           </div>
           <div className="drawer-actions">
-            <a className="btn btn-sm" href={apiUrl('jobs.csv', params)}>
+            <CsvDownload className="btn btn-sm" url={apiUrl('jobs.csv', params)}>
               <DownloadIcon size={15} /> CSV
-            </a>
+            </CsvDownload>
             <button ref={closeButton} type="button" className="icon-btn drawer-close" onClick={close} aria-label="Close" title="Close (Esc)">
               <CloseIcon size={18} />
             </button>

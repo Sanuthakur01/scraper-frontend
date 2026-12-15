@@ -4,6 +4,7 @@ import { contactSourceClass } from '@/lib/contactSource';
 
 import Link from 'next/link';
 import { Fragment, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import CsvDownload from './CsvDownload';
 import { useApi, useApiUrl } from '@/lib/api';
 import { COURSE_COLORS, formatDate, formatNumber, percent, shownCities, siteNames } from '@/lib/format';
 import type { CourseId, Meta, Partner, PartnersResponse, RoleJobsResponse } from '@/lib/types';
@@ -177,9 +178,9 @@ export default function Partners() {
           }
           description="Most openings first. A company spelled differently on different sites counts once."
           actions={
-            <a className="btn" href={apiUrl('partners.csv')}>
+            <CsvDownload className="btn" url={apiUrl('partners.csv')}>
               <DownloadIcon /> Download CSV
-            </a>
+            </CsvDownload>
           }
         />
         <div className="toolbar">
@@ -202,6 +203,7 @@ export default function Partners() {
           <table className="data-table partners-table">
             <thead>
               <tr>
+                <th className="row-index" scope="col" aria-label="Index">#</th>
                 <th scope="col">Company</th>
                 <th scope="col" className="num">
                   Openings
@@ -218,6 +220,7 @@ export default function Partners() {
                 return (
                   <Fragment key={p.key ?? p.name}>
                     <tr className={`partner-row ${p.key ? 'can-open' : ''} ${isOpen ? 'is-open' : ''}`} onClick={p.key ? (e) => onRow(e, p.key) : undefined}>
+                      <td className="row-index">{index + 1}</td>
                       <th scope="row" className="job-cell">
                         {p.key ? (
                           <button type="button" className="partner-toggle" aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined} onClick={() => toggle(p.key)}>
@@ -267,7 +270,7 @@ export default function Partners() {
                     </tr>
                     {isOpen && (
                       <tr className="partner-detail" id={panelId}>
-                        <td colSpan={5}>
+                        <td colSpan={6}>
                           <CompanyJobs companyKey={p.key} courses={courses} days={data.days} label={p.name} />
                         </td>
                       </tr>

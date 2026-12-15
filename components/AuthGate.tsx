@@ -1,9 +1,9 @@
 'use client';
 
 import { ClerkFailed, ClerkLoaded, ClerkLoading, ClerkProvider, SignIn, SignOutButton, UserButton, useUser } from '@clerk/react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { can, rawRole, ROLE_LABELS, ROLES, roleFrom, type Permission, type Role } from '@/lib/access';
+import { canOpenPage, can, rawRole, ROLE_LABELS, ROLES, roleFrom, type Permission, type Role } from '@/lib/access';
 import { AlertIcon, LockIcon } from './Icons';
 
 // The dashboard is static files (no server of its own), so sign-in happens in the browser with Clerk.
@@ -202,7 +202,22 @@ function Gate({ children }: { children: ReactNode }) {
       />
     );
   }
-  return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
+  return <AccessContext.Provider value={access} key={user.id + access.role}><SectionGate>{children}</SectionGate></AccessContext.Provider>;
+}
+
+function SectionGate({ children }: { children: ReactNode }) {
+  const access = useAccess();
+  const path = usePathname();
+  const router = useRouter();
+  const allowed = canOpenPage(access?.role ?? null, path);
+  useEffect(() => {
+    if (!allowed) router.replace('/');
+  }, [allowed, router]);
+  return allowed ? children : null;
+}
+
+export function AdminOnly({ children }: { children: ReactNode }) {
+  return useAccess()?.can('all-sections') ? children : null;
 }
 
 export default function AuthGate({ children }: { children: ReactNode }) {
@@ -215,7 +230,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     return (
       <AccessContext.Provider value={{ role, label: ROLE_LABELS[role], email: 'tester@example.com', can: (p) => can(role, p) }}>
         <p className="test-sign-in-note">Test sign-in (development only): tester@example.com · {ROLE_LABELS[role]}</p>
-        {children}
+        <SectionGate>{children}</SectionGate>
       </AccessContext.Provider>
     );
   }

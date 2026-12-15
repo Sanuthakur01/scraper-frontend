@@ -1,10 +1,13 @@
 'use client';
 
+import JobsTable from './JobsTable';
+import { useJobFilters } from '@/lib/jobFilters';
+import { useAccess } from './AuthGate';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { useApi } from '@/lib/api';
-import { COURSE_COLORS, courseInitials, formatDay, formatNumber, formatTime, istDayOf, sumCounts } from '@/lib/format';
+import { PERIODS, COURSE_COLORS, courseInitials, formatDay, formatNumber, formatTime, istDayOf, sumCounts } from '@/lib/format';
 import { countsOf } from '@/lib/performance';
 import { isCvShared } from '@/lib/review';
 import { notHeld, type ApiState, type IncomingCallsResponse, type InterviewsResponse, type Meta, type PerformanceResponse, type ReviewResponse, type Summary } from '@/lib/types';
@@ -35,7 +38,7 @@ function HomeTile({ tone, icon, title, href, cta, label, children }: { tone: str
             <ArrowRightIcon size={16} />
           </span>
         ) : (
-          <span className="home-soon">Coming soon</span>
+          tone === "tone-jobs" ? null : <span className="home-soon">Coming soon</span>
         )}
       </span>
       {children}
@@ -51,7 +54,7 @@ function HomeTile({ tone, icon, title, href, cta, label, children }: { tone: str
       {body}
     </Link>
   ) : (
-    <div className={`home-tile is-soon ${tone}`}>{body}</div>
+    <div className={`home-tile ${tone === "tone-jobs" ? "" : "is-soon"} ${tone}`}>{body}</div>
   );
 }
 
@@ -72,7 +75,12 @@ function TileValue({ state, value }: { state: ApiState<unknown>; value: number |
 export default function Home() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const oldLink = searchParams.has('days') || searchParams.has('from');
+  const jobFilters = useJobFilters();
+  const access = useAccess();
+  const jobsAllowed = access?.can('jobs-dashboard') ?? false;
+  const performanceAllowed = access?.can('performance');
+  const full = access?.can('all-sections');
+  const oldLink = jobsAllowed && (searchParams.has('days') || searchParams.has('from'));
   useEffect(() => {
     if (oldLink) router.replace(`/dashboard?${searchParams.toString()}`);
   }, [oldLink, router, searchParams]);
@@ -80,10 +88,10 @@ export default function Home() {
   const meta = useApi<Meta>('meta');
   // The latest collection day (the dashboard's "Latest day"), and today's work (days end today, IST).
   const summary = useApi<Summary>('summary', { days: 1 }, { skip: oldLink });
-  const performance = useApi<PerformanceResponse>('performance', { days: 1 }, { auth: true, skip: oldLink });
-  const review = useApi<ReviewResponse>('review', { days: 1 }, { auth: true, skip: oldLink });
-  const interviews = useApi<InterviewsResponse>('interviews', { days: 1 }, { auth: true, skip: oldLink });
-  const calls = useApi<IncomingCallsResponse>('incoming-calls', { days: 1 }, { auth: true, skip: oldLink });
+  const performance = useApi<PerformanceResponse>('performance', { days: 1 }, { auth: true, skip: oldLink || !performanceAllowed });
+  const review = useApi<ReviewResponse>('review', { days: 1 }, { auth: true, skip: oldLink || !full });
+  const interviews = useApi<InterviewsResponse>('interviews', { days: 1 }, { auth: true, skip: oldLink || !full });
+  const calls = useApi<IncomingCallsResponse>('incoming-calls', { days: 1 }, { auth: true, skip: oldLink || !full });
 
   const contacts = useMemo(() => (performance.data ? countsOf(performance.data.rows) : null), [performance.data]);
   const finders = useMemo(() => new Set(performance.data?.rows.map((row) => row.actor.email)).size, [performance.data]);
@@ -128,17 +136,17 @@ export default function Home() {
       <PageHeader
         eyebrow={longDay.format(now)}
         title={greeting}
-        subtitle="Today at IJF at a glance. Open any box for the full details."
+        subtitle={jobsAllowed ? "Today at IJF at a glance. Open any box for the full details." : "Today at IJF at a glance."}
         actions={<Freshness lastRun={lastRun} scheduleLabel={scheduleLabel} />}
       />
 
-      <section className="home-grid" aria-label="Today">
+      <section className={full ? "home-grid" : "home-grid home-limited"} aria-label="Today">
         <HomeTile
           tone="tone-jobs"
           icon={<BriefcaseIcon size={20} />}
           title="Job postings added today"
-          href="/dashboard"
-          cta="Open the dashboard"
+          href={jobsAllowed ? "/dashboard" : undefined}
+          cta={jobsAllowed ? "Open the dashboard" : undefined}
           label={`Job postings added today: ${jobs == null ? 'loading' : formatNumber(jobs)}. Open the dashboard`}
         >
           <TileValue state={summary} value={jobs} />
@@ -163,7 +171,7 @@ export default function Home() {
           )}
         </HomeTile>
 
-        <HomeTile
+        {performanceAllowed && <HomeTile
           tone="tone-contacts"
           icon={<UsersIcon size={20} />}
           title="Contacts found today"
@@ -187,8 +195,9 @@ export default function Home() {
               </span>
             </>
           )}
-        </HomeTile>
+        </HomeTile>}
 
+        {full && <>
         <HomeTile
           tone="tone-cv"
           icon={<SendIcon size={20} />}
@@ -295,11 +304,25 @@ export default function Home() {
             )}
           </HomeTile>
         )}
+        </>}
       </section>
 
-      <p className="page-footnote">
+      {full && <p className="page-footnote">
         Contacts, CVs and incoming calls count today&apos;s work (IST). Job postings count the latest collection. Interviews come from {iv?.source === 'sheet' ? 'the staff’s interview sheet' : 'the LMS (Today’s Interviews)'}.
-      </p>
+      </p>}
+      {jobsAllowed && (
+        <JobsTable
+          courses={courses}
+          meta={meta.data}
+          period={PERIODS[0]}
+          filterState={jobFilters}
+          title="Latest openings"
+          onAdded={() => {
+            summary.reload?.();
+            if (performanceAllowed) performance.reload?.();
+          }}
+        />
+      )}
     </main>
   );
 }

@@ -173,6 +173,7 @@ export default function AddedJobs() {
                 <table className="data-table added-table">
                   <thead>
                     <tr>
+                      <th className="row-index" scope="col" aria-label="Index">#</th>
                       <th scope="col">Added</th>
                       <th scope="col">Added by</th>
                       <th scope="col">Job</th>
@@ -197,12 +198,13 @@ export default function AddedJobs() {
                         <Fragment key={job._id}>
                           {newDay && (
                             <tr className="iv-day">
-                              <th scope="colgroup" colSpan={8}>
+                              <th scope="colgroup" colSpan={9}>
                                 {dayHeading(day)} <span className="muted">· {formatNumber(shown.filter((x) => istDayOf(addedAt(x)) === day).length)}</span>
                               </th>
                             </tr>
                           )}
                           <tr>
+                            <td className="row-index">{index + 1}</td>
                             <td className="nowrap" title={formatDateTime(at)}>
                               {formatTime(at)}
                             </td>

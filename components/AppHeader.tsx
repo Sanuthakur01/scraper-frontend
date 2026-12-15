@@ -1,5 +1,6 @@
 'use client';
 
+import { canOpenPage } from '@/lib/access';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAccess, UserMenu } from './AuthGate';
@@ -47,7 +48,7 @@ export default function AppHeader() {
           </span>
         </Link>
         <nav className="app-nav" aria-label="Pages">
-          {PAGES.map((page) => (
+          {PAGES.filter((page) => canOpenPage(access?.role ?? null, page.href)).map((page) => (
             <Link key={page.href} href={page.href} aria-current={page.matches(path) ? 'page' : undefined} title={page.label}>
               {page.short}
             </Link>

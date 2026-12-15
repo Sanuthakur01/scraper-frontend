@@ -24,24 +24,22 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 // What a role may do:
-//   view             - open the dashboard, course pages, hiring partners, activity and performance report
+// view allows Home. Other dashboard sections require their own permission.
 //   edit-hr-details  - add or change a job's HR phone numbers, emails, students and notes
 //   record-outcomes  - in the performance report: give an HR number or email to a student, and record how it went
 //   view-ai-usage    - see how much each person uses IJF AI (admins)
 //   add-jobs         - add a job opening the scraper missed, and remove one they added (admins: anyone's)
 //   manage-interviews - the LMS's "Today's Interviews" (add and change the day's interviews; used by the LMS, not
 //                      this dashboard: kept here so the two lists stay the same)
-// Every role may do everything for now. To restrict a role, take a permission out of its list: the
-// dashboard hides what that role can't do. The server's list (server/src/config/access.js) is the same.
-export type Permission = 'view' | 'edit-hr-details' | 'record-outcomes' | 'view-ai-usage' | 'add-jobs' | 'manage-interviews';
+export type Permission = 'jobs-dashboard' | 'performance' | 'all-sections' | 'view' | 'edit-hr-details' | 'record-outcomes' | 'view-ai-usage' | 'add-jobs' | 'manage-interviews';
 
 export const PERMISSIONS: Record<Role, readonly Permission[]> = {
-  SUPER_ADMIN: ['view', 'edit-hr-details', 'record-outcomes', 'view-ai-usage', 'add-jobs', 'manage-interviews'],
-  ADMIN: ['view', 'edit-hr-details', 'record-outcomes', 'view-ai-usage', 'add-jobs', 'manage-interviews'],
-  PLACEMENT_STAFF: ['view', 'edit-hr-details', 'record-outcomes', 'add-jobs', 'manage-interviews'],
-  RESEARCH_TEAM: ['view', 'edit-hr-details', 'record-outcomes', 'add-jobs'],
-  STUDENT_MANAGEMENT: ['view', 'edit-hr-details', 'record-outcomes', 'add-jobs'], // since 4 Nov 2026, as Placement staff
-  PRE_PLACEMENT_STAFF: ['view', 'edit-hr-details', 'record-outcomes', 'add-jobs', 'manage-interviews'], // since 10 Nov 2026, as Placement staff
+  SUPER_ADMIN: ['view', 'jobs-dashboard', 'performance', 'all-sections', 'edit-hr-details', 'record-outcomes', 'view-ai-usage', 'add-jobs', 'manage-interviews'],
+  ADMIN: ['view', 'jobs-dashboard', 'performance', 'all-sections', 'edit-hr-details', 'record-outcomes', 'view-ai-usage', 'add-jobs', 'manage-interviews'],
+  PLACEMENT_STAFF: ['view', 'jobs-dashboard', 'edit-hr-details', 'add-jobs', 'manage-interviews'],
+  RESEARCH_TEAM: ['view', 'jobs-dashboard', 'performance', 'edit-hr-details', 'record-outcomes', 'add-jobs'],
+  STUDENT_MANAGEMENT: ['view'],
+  PRE_PLACEMENT_STAFF: ['view', 'manage-interviews'],
 };
 
 // The role written in a Clerk user's public metadata, as typed there (to show it on "No access").
@@ -61,3 +59,11 @@ export function roleFrom(publicMetadata: unknown): Role | null {
 }
 
 export const can = (role: Role | null, permission: Permission) => role !== null && PERMISSIONS[role].includes(permission);
+
+export function canOpenPage(role: Role | null, path: string) {
+  const page = path.replace(/\/+$/, '') || '/';
+  if (page === '/') return can(role, 'view');
+  if (page === '/dashboard') return can(role, 'jobs-dashboard');
+  if (page === '/performance') return can(role, 'performance');
+  return can(role, 'all-sections');
+}

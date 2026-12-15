@@ -1,10 +1,12 @@
 'use client';
 
+import StarContact from './StarContact';
+
 import { contactSourceClass } from '@/lib/contactSource';
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { apiUrl, ApiError, sendJson, useApi } from '@/lib/api';
 import { COURSE_COLORS, courseInitials, formatDate, formatDateTime, formatNumber, formatUpdated, istDayOf, periodFrom, periodParams, periodQuery, shareText, type Period } from '@/lib/format';
 import { ACTIVITY_PERIODS, csvCell, istStamp, placesText, REMARKS, remarkName } from '@/lib/performance';
@@ -157,11 +159,28 @@ export default function ReviewBoard() {
     return edits.base === data ? all.map((row) => edits.rows[row.id] ?? row) : all;
   }, [data, edits]);
   const summary = useMemo(() => summaryOf(rows), [rows]);
-  const students = useMemo(() => [...new Map(rows.filter((row) => row.student).map((row) => [row.student.toLowerCase(), row.student])).values()].sort((a, b) => a.localeCompare(b)), [rows]);
+  const students = useApi<string[]>('student-suggestions').data ?? [];
   const filtered = useMemo(
     () => rows.filter((row) => matchesReview(row, filters) || (stay.filters === filters && stay.ids.has(row.id))),
     [rows, filters, stay],
   );
+
+  const companyGroups = useMemo(() => {
+    const groups = new Map<string, { key: string; name: string; rows: ReviewRow[] }>();
+    for (const row of filtered) {
+      const name = row.job.company?.trim() || 'Company not stated';
+      const key = (row.job.company?.trim().toLowerCase()) || row.job.id;
+      const group: { key: string; name: string; rows: ReviewRow[] } = groups.get(key) ?? { key, name, rows: [] };
+      group.rows.push(row);
+      groups.set(key, group);
+    }
+    return [...groups.values()];
+  }, [filtered]);
+  const grouped = filters.remark === 'not-given' || filters.remark === 'given';
+  const listCount = grouped ? companyGroups.length : filtered.length;
+  const visibleGroups = grouped
+    ? companyGroups.slice(0, shown)
+    : [{ key: 'all', name: '', rows: filtered.slice(0, shown) }];
 
   // A new period: the list from its top again.
   const periodKey = `${period.key}${period.from ?? ''}${period.to ?? ''}`;
@@ -245,6 +264,10 @@ export default function ReviewBoard() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const waitingCompanies = new Set(rows.filter((row) => row.added && !row.student && !row.withStudents)
+    .map((row) => row.job.company?.trim().toLowerCase() || row.job.id)).size;
+  const givenCompanies = new Set(rows.filter((row) => row.given?.inPeriod)
+    .map((row) => row.job.company?.trim().toLowerCase() || row.job.id)).size;
   const s = summary;
   // Each tile opens exactly the numbers it counts in the list below.
   const tiles: { name: string; icon: ReactNode; tone: string; value: string; note: string; filter: RemarkFilter; label: string }[] = [
@@ -252,24 +275,20 @@ export default function ReviewBoard() {
       name: 'Numbers given out',
       icon: <SendIcon size={16} />,
       tone: 'var(--accent)',
-      value: formatNumber(s.given),
-      note: s.given
-        ? `${s.givenNumbers !== s.given ? `${plural(s.givenNumbers, 'number')} ` : ''}to ${plural(s.students, 'student')} · by ${plural(s.givers, 'person', 'people')}`
-        : `None given out ${words}`,
+      value: formatNumber(givenCompanies),
+      note: `${plural(givenCompanies, 'company', 'companies')} ? to ${plural(s.students, 'student')} ? by ${plural(s.givers, 'person', 'people')}`,
       filter: 'given',
-      label:
-        s.givenNumbers !== s.given
-          ? `${formatNumber(s.givenNumbers)} numbers and emails given to students ${words}, ${formatNumber(s.given)} times in all (some to more than one student)`
-          : `${formatNumber(s.given)} numbers and emails given to students ${words}`,
+      label: `${formatNumber(givenCompanies)} companies whose contacts were given to students ${words}`,
+
     },
     {
       name: 'Not given out yet',
       icon: <PhoneIcon size={16} />,
       tone: 'var(--text-secondary)',
-      value: formatNumber(s.notGiven),
-      note: s.added ? `of ${plural(s.added, 'number')} the team added ${words}` : `None added ${words}`,
+      value: formatNumber(waitingCompanies),
+      note: `Companies with contacts not given to students ${words}`,
       filter: 'not-given',
-      label: `${formatNumber(s.notGiven)} of the ${formatNumber(s.added)} HR numbers and emails added ${words} are not given to a student yet`,
+      label: `${formatNumber(waitingCompanies)} companies with contacts not given to students yet`,
     },
     {
       name: 'Feedback recorded',
@@ -455,10 +474,10 @@ export default function ReviewBoard() {
               icon={<PhoneIcon />}
               title={
                 <span id="review-list-title">
-                  Numbers and emails {data && <span className="count-badge">{formatNumber(filtered.length)}</span>}
+                  {grouped ? 'Companies' : 'Numbers and emails'} {data && <span className="count-badge">{formatNumber(listCount)}</span>}
                 </span>
               }
-              description={`Each one added, given to a student, or called ${words}: who found it, who gave it to whom, and the feedback`}
+              description={grouped ? 'One row per company, with all matching emails and phone numbers together.' : `Each one added, given to a student, or called ${words}: who found it, who gave it to whom, and the feedback`}
               actions={
                 <button type="button" className="btn" onClick={download} disabled={!filtered.length}>
                   <DownloadIcon /> Download CSV
@@ -544,16 +563,48 @@ export default function ReviewBoard() {
                   <table className="data-table review-table">
                     <thead>
                       <tr>
+                        <th className="row-index" scope="col" aria-label="Index">#</th>
+                        {grouped ? <><th scope="col">Company</th><th scope="col">Emails and phone numbers</th></> : <>
                         <th scope="col">Number or email</th>
                         <th scope="col">Job</th>
                         <th scope="col">Found by</th>
                         <th scope="col">Given to</th>
-                        <th scope="col">Feedback</th>
+                        <th scope="col">Feedback</th></>}
                       </tr>
                     </thead>
                     <tbody>
-                      {filtered.slice(0, shown).map((row) => (
+                      {visibleGroups.map((group, groupIndex) => (
+                      <Fragment key={group.key}>
+                        {grouped ? <tr>
+                          <td className="row-index">{groupIndex + 1}</td>
+                          <th scope="row" style={{ verticalAlign: 'top', textAlign: 'left', width: '28%' }}>{group.name}</th>
+                          <td>
+                            <div style={{ display: 'grid', gap: '12px' }}>
+                              {group.rows.map((row, index) => <div key={row.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                                <strong style={{ overflowWrap: 'anywhere' }}>{row.value}</strong>
+                                <button type="button" className="btn btn-sm" onClick={() => openJob(row)}>{row.job.title}</button>
+                                {opening?.id === row.id && opening.problem && <span role="alert">{opening.problem}</span>}
+                                {row.given && <span className="review-sub">Given to {row.given.student} ? by {personLabel(row.given.by)} ? {formatDateTime(row.given.at)}</span>}
+                                {filters.remark === 'given' && <details style={{ width: '100%' }}>
+                                  <summary>Feedback and contact details</summary>
+                                  <div className="table-wrap"><table className="data-table review-table"><tbody>
+                                    <ReviewLine index={index} row={row} courseName={courseName} opening={opening?.id === row.id ? opening : null}
+                                      onOpen={() => openJob(row)} students={students} save={saves[row.id]}
+                                      onRemark={mayRecord && row.student && row.now ? (patch) => addRemark(row, patch) : undefined} />
+                                  </tbody></table></div>
+                                </details>}
+
+                                {mayRecord && <ReviewAssignment row={row} students={students} onAssigned={(student) => {
+                                  setAssignment({ student, value: row.value });
+                                  setReload((n) => n + 1);
+                                }} />}
+                              </div>)}
+                            </div>
+                          </td>
+                        </tr> : <>
+                        {group.rows.map((row, index) => (
                         <ReviewLine
+                          index={index}
                           key={row.id}
                           row={row}
                           courseName={courseName}
@@ -568,17 +619,20 @@ export default function ReviewBoard() {
                           students={students}
                           save={saves[row.id]}
                         />
+                        ))}
+                        </>}
+                      </Fragment>
                       ))}
                     </tbody>
                   </table>
                 </div>
                 <div className="review-list-foot">
                   <span className="muted">
-                    {formatNumber(Math.min(shown, filtered.length))} of {formatNumber(filtered.length)}
+                    {formatNumber(Math.min(shown, listCount))} of {formatNumber(listCount)} {grouped ? 'companies' : 'contacts'}
                   </span>
-                  {shown < filtered.length && (
+                  {shown < listCount && (
                     <button type="button" className="btn" onClick={() => setShown((n) => n + PAGE)}>
-                      Show {formatNumber(Math.min(PAGE, filtered.length - shown))} more
+                      Show {formatNumber(Math.min(PAGE, listCount - shown))} more
                     </button>
                   )}
                 </div>
@@ -791,6 +845,7 @@ function GroupTable({
           <table className="data-table numeric review-group-table">
             <thead>
               <tr>
+                <th className="row-index" scope="col" aria-label="Index">#</th>
                 <th scope="col">{title === 'Students' ? 'Student' : title === 'Courses' ? 'Course' : 'Person'}</th>
                 {columns.map((c) => (
                   <th key={c} scope="col" title={COLUMNS[c].title}>
@@ -800,8 +855,9 @@ function GroupTable({
               </tr>
             </thead>
             <tbody>
-              {shown.map((g) => (
+              {shown.map((g, index) => (
                 <tr key={g.key || 'none'} className={filters[filterKey] === g.key ? 'is-selected' : ''}>
+                  <td className="row-index">{index + 1}</td>
                   <th scope="row">
                     <button type="button" className="review-who" onClick={() => onShow({ [filterKey]: g.key })} aria-pressed={showing(g.key, '')} title="Show all of these in the list">
                       {who?.(g)}
@@ -903,6 +959,7 @@ function DaysCard({ rows, from, to }: { rows: ReviewRow[]; from: string; to: str
         <table className="data-table numeric review-days">
           <thead>
             <tr>
+              <th className="row-index" scope="col" aria-label="Index">#</th>
               <th scope="col">Day</th>
               <th scope="col">Given out</th>
               <th scope="col">Feedback</th>
@@ -916,8 +973,9 @@ function DaysCard({ rows, from, to }: { rows: ReviewRow[]; from: string; to: str
             </tr>
           </thead>
           <tbody>
-            {days.map((d) => (
+            {days.map((d, index) => (
               <tr key={d.day}>
+                <td className="row-index">{index + 1}</td>
                 <th scope="row">{formatDate(`${d.day}T12:00:00+05:30`)}</th>
                 <td>{formatNumber(d.given)}</td>
                 <td>{formatNumber(d.feedback)}</td>
@@ -939,6 +997,7 @@ function DaysCard({ rows, from, to }: { rows: ReviewRow[]; from: string; to: str
 // One number or email: the job (opens its details), who found it, who gave it to whom, and the feedback, with a
 // box to add another remark to the call (onRemark: when it can have one; the ones before stay).
 function ReviewLine({
+  index,
   row,
   courseName,
   opening,
@@ -949,6 +1008,7 @@ function ReviewLine({
   save,
 }: {
   row: ReviewRow;
+  index: number;
   courseName: (id: string) => string;
   opening: { problem: string } | null;
   onOpen: () => void;
@@ -963,11 +1023,12 @@ function ReviewLine({
   const history = row.now?.history ?? []; // every remark on the call, oldest first
   return (
     <tr>
+      <td className="row-index">{index + 1}</td>
       <td className="review-contact">
-        <span className={`review-contact-value ${contactSourceClass(row.foundBy)}`}>
+        <StarContact jobId={String(row.job.id)} field={row.field} value={row.value} starredContact={row.starredContact}><span className={`review-contact-value ${contactSourceClass(row.foundBy)}`}>
           {row.field === 'phone' ? <PhoneIcon size={13} /> : <MailIcon size={13} />}
           {row.value}
-        </span>
+        </span></StarContact>
         {row.job.set === 'nonfiltered' && <span className="badge-muted">Non-filtered</span>}
       </td>
       <td>

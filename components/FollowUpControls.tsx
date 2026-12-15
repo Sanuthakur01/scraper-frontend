@@ -15,7 +15,7 @@ import { AlertIcon, CheckIcon, CloseIcon } from './Icons';
 const clean = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 // A box to give the number to a student. Picking a suggested name gives it at once; a name typed in full, on
-// Enter or on leaving the box. Esc empties it. onAdd's stay: given with Enter or a pick, so the focus is still
+// Enter or using the Assign button. Esc empties it. onAdd's stay: given with Enter or a pick, so the focus is still
 // here (not moved away by leaving the box).
 function StudentAdd({
   first,
@@ -45,31 +45,38 @@ function StudentAdd({
     if (name) onAdd(name, stay);
   };
   return (
-    <input
-      ref={box}
-      className={`followup-input student-input ${first ? '' : 'another'}`}
-      list={listId}
-      value={text}
-      placeholder={first ? 'Assign a student' : '+ Another student'}
-      aria-label={first ? `Give ${label} to a student` : `Give ${label} to another student too`}
-      maxLength={60}
-      autoComplete="off"
-      onChange={(e) => {
-        setText(e.target.value);
-        // A name picked from the suggestions (not typed letter by letter): given at once.
-        const how = (e.nativeEvent as InputEvent).inputType;
-        if (!how || how === 'insertReplacementText') commit(e.target.value, true);
-      }}
-      onBlur={(e) => commit(e.target.value, false)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          commit(e.currentTarget.value, true);
-        } else if (e.key === 'Escape') {
-          setText('');
-        }
-      }}
-    />
+    <>
+      <input
+        ref={box}
+        className={`followup-input student-input ${first ? '' : 'another'}`}
+        list={listId}
+        value={text}
+        placeholder={first ? 'Search student names' : '+ Another student'}
+        aria-label={first ? `Give ${label} to a student` : `Give ${label} to another student too`}
+        maxLength={60}
+        autoComplete="off"
+        onChange={(e) => {
+          setText(e.target.value);
+          // A name picked from the suggestions (not typed letter by letter): given at once.
+          const how = (e.nativeEvent as InputEvent).inputType;
+          if ((!how || how === 'insertReplacementText') &&
+              Array.from(e.target.list?.options ?? []).some((option) => option.value === e.target.value)) {
+            commit(e.target.value, true);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit(e.currentTarget.value, true);
+          } else if (e.key === 'Escape') {
+            setText('');
+          }
+        }}
+      />
+      {text.trim() && (
+        <button type="button" className="btn btn-sm" onClick={() => commit(text, false)}>Assign</button>
+      )}
+    </>
   );
 }
 
@@ -281,7 +288,7 @@ export function FollowUps({
   };
   const takeBack = (o: ContactOutcome) => {
     const said = remarksOf(o, row.field);
-    if (said && !window.confirm(`Take ${row.value} back from ${o.student}? The remarks on their call (${said}) go with it.`)) return;
+    if (said && !window.confirm(`Take ${row.value} back from ${o.student}? Their reviews will remain in assignment history.`)) return;
     onChange({ remove: o.student });
   };
   const remark = (student: string, o?: ContactOutcome) => (
@@ -293,8 +300,6 @@ export function FollowUps({
     />
   );
 
-  // The first row keeps its place, and its remark box, when the first student is given the number: a remark
-  // picked right after typing their name is theirs.
   const rows = named.length
     ? named.map((o, i) => (
         <div className="fu-row" key={i === 0 ? 'first' : o.student.toLowerCase()}>
@@ -308,7 +313,7 @@ export function FollowUps({
               </button>
             </span>
           </span>
-          <span className="fu-remark">{remark(o.student, o)}</span>
+          <span className="fu-remark">{save?.state === 'saving' && !o.updatedAt ? 'Assigning...' : remark(o.student, o)}</span>
         </div>
       ))
     : [
@@ -317,7 +322,7 @@ export function FollowUps({
             <StudentAdd first label={row.value} listId={listId} onAdd={add} />
           </span>
           <span className="fu-remark">
-            {remark('', loose)}
+            <span className="muted">Assign first to add a review</span>
             <SaveMark save={save} />
           </span>
         </div>,
@@ -326,11 +331,11 @@ export function FollowUps({
   return (
     <div className={`followups ${className}`}>
       {rows}
-      {named.length > 0 && loose && (
-        // A remark made before anyone was given it (the first student given it normally takes it over).
+      {loose && (
+        // Historical feedback without a student stays separate.
         <div className="fu-row" key="loose">
           <span className="fu-student muted">Before it was given out</span>
-          <span className="fu-remark">{remark('', loose)}</span>
+          <span className="fu-remark"><RemarkLog field={row.field} history={remarkHistory(loose)} label="Earlier unassigned review" /></span>
         </div>
       )}
       {named.length > 0 && (

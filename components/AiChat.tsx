@@ -689,6 +689,7 @@ function Usage({ usage }: { usage: ChatUsage | null }): ReactNode {
       <table>
         <thead>
           <tr>
+            <th className="row-index" scope="col" aria-label="Index">#</th>
             <th>Person</th>
             <th className="num">Questions</th>
             <th className="num">Tokens</th>
@@ -698,8 +699,9 @@ function Usage({ usage }: { usage: ChatUsage | null }): ReactNode {
           </tr>
         </thead>
         <tbody>
-          {usage.people.map((p) => (
+          {usage.people.map((p, index) => (
             <tr key={p.email}>
+              <td className="row-index">{index + 1}</td>
               <td>{p.email}</td>
               <td className="num">{formatNumber(p.questions)}</td>
               <td className="num">{formatNumber(p.promptTokens + p.completionTokens)}</td>

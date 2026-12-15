@@ -261,6 +261,7 @@ export default function IncomingCalls() {
                 <table className="data-table calls-table">
                   <thead>
                     <tr>
+                      <th className="row-index" scope="col" aria-label="Index">#</th>
                       <th scope="col">Time</th>
                       <th scope="col">Company</th>
                       <th scope="col">HR</th>
@@ -280,12 +281,13 @@ export default function IncomingCalls() {
                         <Fragment key={call.id}>
                           {newDay && (
                             <tr className="iv-day">
-                              <th scope="colgroup" colSpan={8}>
+                              <th scope="colgroup" colSpan={9}>
                                 {dayHeading(day)} <span className="muted">· {formatNumber(shown.filter((x) => istDayOf(x.at) === day).length)}</span>
                               </th>
                             </tr>
                           )}
                           <tr>
+                            <td className="row-index">{index + 1}</td>
                             <td className="nowrap">{formatTime(call.at)}</td>
                             <th scope="row" className="calls-company">
                               <span className="calls-company-name">{call.company}</span>

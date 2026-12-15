@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import JobDetailsModal from '@/components/JobDetailsModal';
+import OpeningContacts from './OpeningContacts';
 import JobRow from '@/components/JobRow';
 import AddJobForm from './AddJobForm';
 import { useAccess } from './AuthGate';
 import { CONTACT_COLUMNS, EXTRA_COLUMNS, hrHead } from './ContactCell';
+import CsvDownload from './CsvDownload';
 import { useApi, useApiUrl } from '@/lib/api';
 import { useDataView } from '@/lib/dataView';
 import { experienceBands, formatNumber, isShownCity, periodParams, periodQuery, type Period } from '@/lib/format';
@@ -93,6 +95,8 @@ interface Props {
   filterState: JobFilterState; // from useJobFilters() in the page
   lockedCourse?: Course['id']; // on a course page: only that course, no course filter
   title?: string;
+  dashboardRevision?: number; // Dashboard owns the add form and refreshes this list after saves.
+  onAdded?: () => void;
 }
 
 // The job list: search and filters, one row per job (each job once, however many sites list it).
@@ -100,8 +104,10 @@ interface Props {
 // company name opens the job's details window with everything about it. It fits a laptop's width as it
 // opens; Expand adds salary, skills, notes and more, and ← → scroll to them. On phones each
 // job is a card.
-export default function JobsTable({ courses, meta, period, filterState, lockedCourse, title = 'Jobs' }: Props) {
+export default function JobsTable({ courses, meta, period, filterState, lockedCourse, title = 'Jobs', dashboardRevision, onAdded }: Props) {
   const { filters, setFilters, search, setSearch, show } = filterState;
+  const [review, setReview] = useState<{ job?: Job } | null>(null);
+  const [contactRevision, setContactRevision] = useState(0);
   const [page, setPage] = useState(1);
   // Expand: also show salary, skills and when we found each job.
   const [expanded, setExpanded] = useState(false);
@@ -118,7 +124,7 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
   const access = useAccess();
   const mayEdit = access?.can('edit-hr-details') ?? false;
   // "Add a job" (an opening the scraper missed): its window, and how many were added, so the list loads again.
-  const mayAdd = access?.can('add-jobs') ?? false;
+  const mayAdd = dashboardRevision === undefined && access?.can('add-jobs');
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(0);
   const section = useRef<HTMLElement>(null);
@@ -139,16 +145,18 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
   const periodKey = periodQuery(period);
   useEffect(() => {
     setPage(1);
+    setReview(null);
   }, [filters, periodKey]);
 
   const params = { ...filters, ...(lockedCourse ? { course: lockedCourse } : {}), ...periodParams(period) };
-  const jobs = useApi<JobsResponse>('jobs', { ...params, page, limit: 25, r: added || undefined });
+  const jobs = useApi<JobsResponse>('jobs', { ...params, page, limit: 25, r: dashboardRevision || added || undefined });
   const data = jobs.data;
   const courseName = Object.fromEntries(courses.map((c) => [c.id, c.name]));
   const withContact = (data?.withContact ?? 0) + (contactChange.base === data ? contactChange.n : 0);
 
   const onSaved = (job: Job) => {
     const before = savedRows[job._id] ?? data?.items.find((j) => j._id === job._id);
+    setContactRevision((n) => n + 1);
     const change = before ? Number(hasContact(job)) - Number(hasContact(before)) : 0;
     setContactChange((c) => ({ base: data, n: (c.base === data ? c.n : 0) + change }));
     setSavedRows((rows) => ({ ...rows, [job._id]: job }));
@@ -159,6 +167,23 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
   const hasFilters = Object.values(filters).some(Boolean);
 
   return (
+    <>
+    {mayEdit && (
+      <OpeningContacts
+        courses={courses}
+        params={{ ...params, r: dashboardRevision || added || undefined, revision: contactRevision }}
+        review={review}
+        onReview={setReview}
+        onOpen={setDetail}
+        onAssigned={(id, assignedTo) => {
+          const loaded = data?.items.find((j) => j._id === id);
+          setSavedRows((rows) => {
+            const job = rows[id] ?? loaded;
+            return job ? { ...rows, [id]: { ...job, contact: { ...job.contact, assignedTo } } } : rows;
+          });
+        }}
+      />
+    )}
     <section ref={section} className="card card-flush jobs-card" id="jobs">
       <CardHeader
         icon={<ListIcon />}
@@ -168,13 +193,14 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
             {data && <span className="count-badge">{formatNumber(data.total)}</span>}
           </>
         }
-        description="Each job once, however many sites list it. Open a company for everything about the job."
+        description="Browse openings, review HR contacts, and manage student assignments. Select an opening to view its details."
         actions={
           <>
             {data && data.total > 0 && <ContactProgress done={withContact} total={data.total} />}
-            <a className="btn" href={apiUrl('jobs.csv', params)}>
+            {mayEdit && <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setReview({})}>Review contacts</button>}
+            <CsvDownload className="btn" url={apiUrl('jobs.csv', params)}>
               <DownloadIcon /> Download CSV
-            </a>
+            </CsvDownload>
             {mayAdd && (
               <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
                 <PlusIcon /> Add a job
@@ -271,6 +297,7 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
         <table className={`data-table jobs-table ${expanded ? 'expanded' : ''}`}>
           <thead>
             <tr>
+              <th className="row-index" scope="col" aria-label="Index">#</th>
               <th scope="col">Job</th>
               <th scope="col">Experience</th>
               <th scope="col">Found on</th>
@@ -287,10 +314,11 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
             </tr>
           </thead>
           <tbody>
-            {data?.items.map((loaded) => {
+            {data?.items.map((loaded, index) => {
               const job = savedRows[loaded._id] ?? loaded;
               return (
                 <JobRow
+                  rowNumber={(data.page - 1) * data.pageSize + index + 1}
                   key={job._id}
                   job={job}
                   courseName={lockedCourse ? undefined : courseName[job.course]}
@@ -299,6 +327,7 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
                   mayEdit={mayEdit}
                   editing={editingCell?.jobId === job._id ? editingCell.column : null}
                   onEdit={(column) => setEditingCell(column ? { jobId: job._id, column } : null)}
+                  onReview={mayEdit ? (job) => setReview({ job }) : undefined}
                   onSaved={onSaved}
                 />
               );
@@ -324,7 +353,10 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
           courses={courses}
           defaultCourse={lockedCourse}
           onClose={() => setAdding(false)}
-          onSaved={() => setAdded((n) => n + 1)}
+          onSaved={() => {
+            setAdded((n) => n + 1);
+            onAdded?.();
+          }}
           onOpenJob={(job) => setDetail(savedRows[job._id] ?? job)}
         />
       )}
@@ -344,5 +376,6 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
         </div>
       )}
     </section>
+    </>
   );
 }

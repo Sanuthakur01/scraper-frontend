@@ -2300,7 +2300,7 @@ button.kpi-total:hover .kpi-go {
 
 .data-table .num,
 .data-table.numeric td,
-.data-table.numeric thead th:not(:first-child) {
+.data-table.numeric thead th:not(:nth-child(2)) {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -2458,24 +2458,24 @@ button.kpi-total:hover .kpi-go {
    more columns than room, e.g. after Expand; not on phones, where each job is a card), with a shadow
    once the table has been scrolled. Solid, so nothing shows through it. */
 @media (min-width: 641px) {
-  .table-wrap.overflows .jobs-table th:first-child,
-  .table-wrap.overflows .jobs-table td:first-child {
+  .table-wrap.overflows .jobs-table th:nth-child(2),
+  .table-wrap.overflows .jobs-table td:nth-child(2) {
     position: sticky;
     left: 0;
     z-index: 1;
     background: var(--surface-solid);
   }
 
-  .table-wrap.overflows .jobs-table thead th:first-child {
+  .table-wrap.overflows .jobs-table thead th:nth-child(2) {
     background: var(--surface-2-solid);
   }
 
-  .table-wrap.overflows .jobs-table tbody tr:hover td:first-child {
+  .table-wrap.overflows .jobs-table tbody tr:hover td:nth-child(2) {
     background: var(--surface-2-solid);
   }
 
-  .table-wrap.scrolled .jobs-table th:first-child,
-  .table-wrap.scrolled .jobs-table td:first-child {
+  .table-wrap.scrolled .jobs-table th:nth-child(2),
+  .table-wrap.scrolled .jobs-table td:nth-child(2) {
     box-shadow: inset -1px 0 0 var(--border), 8px 0 10px -8px rgba(16, 24, 40, 0.22);
   }
 }
@@ -2807,6 +2807,21 @@ button.kpi-total:hover .kpi-go {
   color: var(--accent-text);
 }
 
+.jobs-table .hr-assignedTo .cell-view { flex-direction: column; }
+.jobs-table .hr-assignedTo .cell-values { width: 100%; }
+.jobs-table .cell-edit.assign-student {
+  display: inline-flex;
+  gap: 6px;
+  width: auto;
+  min-height: 32px;
+  margin-left: 0;
+  padding: 0 10px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+}
+
 .cell-saved {
   flex: none;
   display: grid;
@@ -2832,6 +2847,13 @@ button.kpi-total:hover .kpi-go {
 .cell-field {
   display: grid;
   gap: var(--space-1);
+}
+
+.student-editor {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .cell-field-label {
@@ -7611,6 +7633,7 @@ html:has(.job-modal[open]) {
     border: 0;
     white-space: normal;
   }
+  .jobs-table td.row-index,
   .jobs-table td.job-cell,
   .jobs-table td.hr-col,
   .jobs-table td.skills-cell {
@@ -10819,3 +10842,375 @@ textarea.contact-input.call-note {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+
+
+.contact-star {
+  display: inline-block;
+  margin-left: 6px;
+  color: #d97706;
+  text-shadow: 0 0 1px #fff;
+  font-size: 1em;
+}
+.contact-source-naukri .contact-star {
+  color: #fde68a;
+}
+.contact-star-menu {
+  position: fixed;
+  z-index: 10000;
+  width: 228px;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  box-shadow: 0 8px 28px #0003;
+}
+.contact-star-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  padding: 9px 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.contact-star-menu button:hover,
+.contact-star-menu button:focus-visible {
+  background: var(--surface-hover);
+  outline: 2px solid var(--accent-text);
+}
+.contact-star-menu p {
+  margin: 6px;
+  font-size: var(--text-footnote);
+}
+
+
+/* Opening lists: clear identity, quiet metadata, and room for contact actions. */
+:is(.jobs-card, .role-openings) > .card-header {
+  padding-top: 24px;
+  padding-bottom: 22px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 4%, var(--surface)), var(--surface));
+}
+.jobs-card > .toolbar {
+  gap: 10px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+  background: var(--surface-2);
+}
+.jobs-card > .toolbar :is(.search, .select) {
+  background: var(--surface);
+  border-radius: 8px;
+}
+.jobs-table thead th {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  font-size: var(--text-caption);
+  font-weight: 650;
+  letter-spacing: 0.025em;
+}
+.jobs-table .opening-row > td {
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+.jobs-table .opening-row:focus-within {
+  background: var(--surface-2);
+}
+.opening-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.opening-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+.opening-heading {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  min-width: 0;
+}
+.opening-title {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  font-size: var(--text-body);
+  line-height: 1.5;
+  letter-spacing: -0.015em;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.opening-title:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.opening-title:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+.opening-company {
+  font-size: var(--text-footnote);
+  font-weight: 550;
+  color: var(--text-secondary);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.opening-location {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+.opening-location svg {
+  flex: none;
+  align-self: center;
+}
+.opening-course {
+  font-size: var(--text-caption);
+  margin-top: 2px;
+}
+.opening-row .job-tags {
+  margin-top: 10px;
+  gap: 6px;
+}
+.opening-experience {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: var(--text-footnote);
+}
+.opening-experience svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.opening-row .site-chip {
+  min-height: 28px;
+  height: auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: var(--text-caption);
+}
+.opening-row .cell-values > li {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.opening-row .cell-values > li + li {
+  border-top-color: color-mix(in srgb, var(--border) 55%, transparent);
+}
+/* Detail window uses the opening title as its primary heading. */
+.job-modal-panel {
+  background: var(--surface);
+}
+.job-modal-header {
+  padding: 28px;
+  gap: 18px;
+}
+.job-modal-heading {
+  gap: 7px;
+}
+.job-modal-heading h2 {
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  line-height: 1.35;
+}
+.job-modal-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+.job-modal-job {
+  font-weight: 500;
+}
+.job-modal-body {
+  background: var(--surface-2);
+  padding: 24px;
+}
+.job-modal-body .modal-section {
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.job-modal-body .modal-section.is-editing {
+  border-color: var(--accent-text);
+}
+.job-modal-body .modal-section-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 640px) {
+  .jobs-table .opening-row {
+    margin: 12px;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+  }
+  .jobs-table .opening-row:last-child {
+    border-bottom: 1px solid var(--border);
+  }
+  .jobs-table .opening-row > td {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .jobs-table .opening-row > .hr-col {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .opening-experience {
+    padding: 3px 0;
+    background: transparent;
+    white-space: normal;
+  }
+  .opening-experience svg {
+    display: none;
+  }
+  .job-modal-header {
+    padding: 20px 16px;
+    gap: 12px;
+  }
+  .job-modal-header .company-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: var(--text-body);
+    border-radius: 10px;
+  }
+  .job-modal-body {
+    padding: 16px;
+  }
+}
+
+.home-grid.home-limited {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  grid-template-rows: auto;
+  align-self: start;
+}
+.home-limited > .home-tile { grid-area: auto; }
+
+/* Opening assignments stay reachable while browsing long job lists. */
+.assignment-band {
+  position: fixed;
+  z-index: 39;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.assignment-band button {
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  padding: 12px 16px;
+  color: var(--text-primary);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  cursor: pointer;
+  outline-offset: -3px;
+}
+.assignment-band button + button { border-left: 1px solid var(--border); }
+.assignment-band button:hover { color: var(--accent-text); }
+.assignment-band progress { width: 100%; height: 6px; accent-color: var(--accent); }
+/* Index columns stay compact. The job itself stays pinned when scrolling horizontally. */
+table :is(th, td).row-index {
+  width: 1%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  font-size: var(--text-footnote);
+}
+.jobs-table :is(th, td).row-index { padding-inline: 12px 4px; }
+.assignment-modal:modal {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: clamp(10px, 3vw, 32px);
+}
+.assignment-modal .opening-review {
+  width: min(1120px, 100%);
+  max-height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-lg);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.opening-review-head strong { flex: 1 1 50%; }
+.opening-review-list th.row-index { width: 52px; }
+@media (max-width: 800px) {
+  .assignment-modal .opening-review { padding: 16px; gap: 12px; }
+  .opening-review-list td.row-index { width: auto; }
+  .opening-review-list td.row-index::before { content: '#'; }
+  .opening-review-tabs .btn { flex: 1 1 auto; }
+}
+.opening-review-head, .opening-review-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.opening-review-head strong { margin-right: auto; overflow-wrap: anywhere; }
+.opening-review-list { overflow: auto; max-height: 56vh; }
+.opening-review-list table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
+.opening-review-list :is(th, td) {
+  text-align: left;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-footnote);
+  overflow-wrap: anywhere;
+}
+.opening-review-list th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-solid);
+  color: var(--text-secondary);
+}
+.opening-review-list th:last-child { width: 50%; }
+.opening-review-list small { display: block; margin-top: 4px; color: var(--text-secondary); }
+@media (max-width: 800px) {
+  .opening-review-list :is(table, tbody, tr, td) { display: block; }
+  .opening-review-list thead { display: none; }
+  .opening-review-list td { padding: 6px 0; border: 0; }
+  .opening-review-list tr { padding: 10px 0; border-top: 1px solid var(--border); }
+}
+@media (max-width: 560px) {
+  .assignment-band { left: 10px; transform: none; max-width: calc(100vw - 92px); }
+  .assignment-band button { padding: 10px; }
+}
+
+.assignment-history { margin-top: 8px; color: var(--text-secondary); }
+.assignment-history summary { cursor: pointer; color: var(--accent-text); font-weight: 600; }
+.assignment-history > div { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.assignment-history .remark-log { margin-top: 6px; }

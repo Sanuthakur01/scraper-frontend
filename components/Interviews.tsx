@@ -209,6 +209,7 @@ export default function Interviews() {
                 <table className="data-table iv-table">
                   <thead>
                     <tr>
+                      <th className="row-index" scope="col" aria-label="Index">#</th>
                       <th scope="col">Time</th>
                       <th scope="col">Student</th>
                       <th scope="col">Course</th>
@@ -225,12 +226,13 @@ export default function Interviews() {
                         <Fragment key={item.id}>
                           {newDay && (
                             <tr className="iv-day">
-                              <th scope="colgroup" colSpan={6}>
+                              <th scope="colgroup" colSpan={7}>
                                 {dayHeading(item.date)} <span className="muted">· {formatNumber(shown.filter((i) => i.date === item.date).length)}</span>
                               </th>
                             </tr>
                           )}
                           <tr className={notHeld(item) ? 'iv-moved' : undefined}>
+                            <td className="row-index">{index + 1}</td>
                             <td className="nowrap">{!item.time ? <span className="muted">—</span> : notHeld(item) ? <s>{item.time}</s> : item.time}</td>
                             <th scope="row" className="cv-student">
                               {item.name}

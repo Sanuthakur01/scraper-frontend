@@ -74,6 +74,7 @@ export default function HrDetails({ courses, state, onSelect }: { courses: Cours
             <caption className="sr-only">HR contact coverage per course</caption>
             <thead>
               <tr>
+                <th className="row-index" scope="col" aria-label="Index">#</th>
                 <th scope="col">Course</th>
                 <th scope="col" className="num hide-xs">
                   Openings
@@ -90,11 +91,12 @@ export default function HrDetails({ courses, state, onSelect }: { courses: Cours
               </tr>
             </thead>
             <tbody>
-              {courses.map((course) => {
+              {courses.map((course, index) => {
                 const all = current[course.id] ?? 0;
                 const has = withHr[course.id] ?? 0;
                 return (
                   <tr key={course.id} style={{ '--course': COURSE_COLORS[course.id] } as CSSProperties}>
+                    <td className="row-index">{index + 1}</td>
                     <th scope="row">
                       <span className="hr-course-name">
                         <span className="kpi-badge" aria-hidden="true">

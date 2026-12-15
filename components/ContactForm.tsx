@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { useApi } from '@/lib/api';
 import { webUrl } from '@/lib/addedJob';
 import { MAX_CONTACT_EMAILS, MAX_CONTACT_ENTRIES, MAX_STUDENTS, type FollowUpInput, type JobContact } from '@/lib/types';
 import { CloseIcon, LinkIcon, MailIcon, NoteIcon, PhoneIcon, PlusIcon, TargetIcon, UserIcon, UsersIcon } from './Icons';
@@ -256,8 +257,16 @@ export function EntryList({
 }) {
   const list = LISTS[kind];
   const errorId = useId();
+  const listId = useId();
+  const students = useApi<string[]>('student-suggestions', undefined, { skip: kind !== 'assignedTo' });
+  const selected = new Set(values.map((name) => name.trim().toLowerCase()));
   return (
     <div className="entry-list" role="group" aria-labelledby={labelledBy}>
+      {kind === 'assignedTo' && (
+        <datalist id={listId}>
+          {students.data?.filter((name) => !selected.has(name.toLowerCase())).map((name) => <option key={name} value={name} />)}
+        </datalist>
+      )}
       {values.map((value, i) => {
         const invalid = Boolean(error) && (error?.index === undefined || error.index === i);
         return (
@@ -265,6 +274,14 @@ export function EntryList({
             <input
               className="contact-input"
               data-entry={`${kind}-${i}`}
+              list={kind === 'assignedTo' ? listId : undefined}
+              onPaste={kind === 'assignedTo' ? (event) => {
+                const pasted = event.clipboardData.getData('text');
+                if (!/[\r\n]/.test(pasted)) return;
+                event.preventDefault();
+                const names = pasted.split(/[\r\n]+/).map((name) => name.trim()).filter(Boolean);
+                if (names.length) onChange([...values.slice(0, i), ...names, ...values.slice(i + 1)]);
+              } : undefined}
               type={list.type}
               inputMode={list.mode}
               autoComplete="off"
@@ -295,6 +312,7 @@ export function EntryList({
           {error.detail && <span className="field-error-detail">{error.detail}</span>}
         </p>
       )}
+      {students.error && <p className="cell-hint" role="status">Suggestions unavailable. Enter the full name.</p>}
       {values.length < list.max && (
         <button type="button" className="entry-add" onClick={onAdd}>
           <PlusIcon size={13} /> {list.add}

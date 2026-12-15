@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useApi } from '@/lib/api';
 import { formatDay, formatNumber, percent, periodFrom, periodParams, siteNames, TEAM_PLATFORM } from '@/lib/format';
-import type { ShowJobs } from '@/lib/jobFilters';
+import { useJobFilters, type ShowJobs } from '@/lib/jobFilters';
 import type { InsightsResponse, Meta, PlatformsResponse, RoleJobsResponse, Summary, TrendsResponse } from '@/lib/types';
 import AddJobForm from './AddJobForm';
 import { useAccess } from './AuthGate';
@@ -14,7 +14,7 @@ import GlobalSearch from './GlobalSearch';
 import HrDetails from './HrDetails';
 import { LayersIcon, PlusIcon, TrendIcon } from './Icons';
 import Insights from './Insights';
-import JobsDrawer, { type JobsView } from './JobsDrawer';
+import JobsTable from './JobsTable';
 import { CardHeader, Freshness, PageError, PageHeader, PageSection, PageSkeleton, Segmented } from './PageParts';
 import PeriodTabs from './PeriodTabs';
 import PlatformChart from './PlatformChart';
@@ -75,10 +75,13 @@ export default function Dashboard() {
   const period = periodFrom(useSearchParams());
   const range = periodParams(period);
   const [platformView, setPlatformView] = useState<'chart' | 'table'>('chart');
-  // The side panel listing the jobs behind a clicked bar, day or name (null = closed).
-  const [panel, setPanel] = useState<JobsView | null>(null);
-  const showJobs: ShowJobs = (filters, title) => setPanel({ filters, title });
+  const jobFilters = useJobFilters();
+  const showJobs: ShowJobs = (filters) => {
+    jobFilters.show(filters);
+    document.getElementById('jobs')?.scrollIntoView({ block: 'start' });
+  };
   // "Add a job" (an opening the scraper missed): its window, and how many were added, so the numbers load again.
+  const full = useAccess()?.can('all-sections');
   const mayAdd = useAccess()?.can('add-jobs') ?? false;
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(0);
@@ -90,7 +93,7 @@ export default function Dashboard() {
   const trends = useApi<TrendsResponse>('trends', { days: 30, r });
   const insights = useApi<InsightsResponse>('insights', { ...range, r });
   // The SRE Openings tile: just the count (one job's worth of list).
-  const sre = useApi<RoleJobsResponse>('role-jobs', { role: 'sre', ...range, limit: 1, r }, { auth: true });
+  const sre = useApi<RoleJobsResponse>('role-jobs', { role: 'sre', ...range, limit: 1, r }, { auth: true, skip: !full });
   // The window of a job opened from "Add a job" (the same posting already stored, or the job just saved).
   const { showJob, modal } = useJobWindow(meta.data?.courses, () => setAdded((n) => n + 1));
 
@@ -116,7 +119,10 @@ export default function Dashboard() {
             period={period}
             first={meta.data.dataDays?.first}
             last={meta.data.dataDays?.last ?? anchor}
-            onChange={(query) => router.replace(`/dashboard?${query}`, { scroll: false })}
+            onChange={(query) => {
+              if (jobFilters.filters.day) jobFilters.setFilters((filters) => ({ ...filters, day: '' }));
+              router.replace(`/dashboard?${query}`, { scroll: false });
+            }}
           />
         }
       >
@@ -126,14 +132,23 @@ export default function Dashboard() {
             <PlusIcon size={14} /> Add a job
           </button>
         )}
-        <Link className="btn-link" href="/added-jobs">
+        {full && <Link className="btn-link" href="/added-jobs">
           Jobs added by the team
-        </Link>
+        </Link>}
       </PageHeader>
 
       <GlobalSearch courses={courses} />
 
-      <StatTiles courses={courses} state={summary} period={period} onShowAll={() => showJobs({}, 'All new jobs')} sre={sre} />
+      <StatTiles courses={courses} state={summary} period={period} onShowAll={() => showJobs({}, 'All new jobs')} sre={full ? sre : undefined} onCourse={full ? undefined : (course) => showJobs({ course: course.id }, course.name)} />
+
+      <JobsTable
+        courses={courses}
+        meta={meta.data}
+        period={period}
+        filterState={jobFilters}
+        title="Openings"
+        dashboardRevision={added}
+      />
 
       <PageSection title="HR contacts">
         <HrDetails courses={courses} state={summary} onSelect={showJobs} />
@@ -189,7 +204,6 @@ export default function Dashboard() {
         />
       </PageSection>
 
-      <JobsDrawer view={panel} period={period} courses={courses} onClose={() => setPanel(null)} />
       {adding && <AddJobForm courses={courses} onClose={() => setAdding(false)} onSaved={() => setAdded((n) => n + 1)} onOpenJob={showJob} />}
       {modal}
     </main>

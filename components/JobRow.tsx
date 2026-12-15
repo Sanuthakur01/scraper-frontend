@@ -4,7 +4,7 @@ import { COURSE_COLORS, formatDate, formatDateTime, formatExperience, formatPost
 import type { AddedBy, Job } from '@/lib/types';
 import ContactCell, { CONTACT_COLUMNS, EXTRA_COLUMNS, type ContactColumn } from './ContactCell';
 import { contactSummary, ContactIcons } from './ContactForm';
-import { ExternalIcon, PlusIcon } from './Icons';
+import { BriefcaseIcon, ExternalIcon, MapPinIcon, PlusIcon } from './Icons';
 import { HiringAgain } from './KnownHr';
 
 const SKILLS_SHOWN = 3;
@@ -57,6 +57,7 @@ function Skills({ skills, jobTitle }: { skills: string[]; jobTitle: string }) {
 }
 
 interface Props {
+  rowNumber: number;
   job: Job;
   courseName?: string; // shown under the title when the list has several courses
   expanded: boolean; // also show salary, skills, when we found it, notes and HR profile links
@@ -64,6 +65,7 @@ interface Props {
   mayEdit: boolean; // the signed-in person's role may edit HR details
   editing: string | null; // the key of the HR column being edited in this row, if any
   onEdit: (column: string | null) => void; // open one of this row's HR cells (null: close it)
+  onReview?: (job: Job) => void;
   onSaved: (job: Job) => void;
 }
 
@@ -71,7 +73,7 @@ interface Props {
 // there (ContactCell). The company name opens the job's details window with everything about it; small
 // icons under the name say which HR details the job already has. On phones each row is a card, and
 // data-label names each cell.
-export default function JobRow({ job, courseName, expanded, onOpen, mayEdit, editing, onEdit, onSaved }: Props) {
+export default function JobRow({ rowNumber, job, courseName, expanded, onOpen, mayEdit, editing, onEdit, onSaved, onReview }: Props) {
   const summary = contactSummary(job.contact);
   const company = job.company || 'Company not shown';
   const cell = (column: ContactColumn) => (
@@ -79,42 +81,48 @@ export default function JobRow({ job, courseName, expanded, onOpen, mayEdit, edi
       key={column.key}
       job={job}
       column={column}
-      mayEdit={mayEdit}
+      mayEdit={mayEdit && (column.key !== 'assignedTo' || Boolean(onReview && (job.contact.phone || job.contact.email)))}
       editing={editing === column.key}
-      onEdit={() => onEdit(column.key)}
+      onEdit={() => column.key === 'assignedTo' ? onReview?.(job) : onEdit(column.key)}
       onClose={() => onEdit(null)}
       onSaved={onSaved}
     />
   );
 
   return (
-    <tr>
+    <tr className="opening-row">
+      <td className="row-index" data-label="Index">{rowNumber}</td>
       <td className="job-cell">
-        <span className="job-title">{job.title}</span>
-        <span className="job-sub">
-          {courseName && (
-            <span className="job-course">
-              <span className="dot" style={{ background: COURSE_COLORS[job.course] }} aria-hidden="true" />
-              {courseName}
-              <span aria-hidden="true"> · </span>
-            </span>
-          )}
-          <button
-            type="button"
-            className="company-link"
-            onClick={() => onOpen(job)}
-            aria-haspopup="dialog"
-            title="Open: HR contact, students, notes and job details"
-          >
-            {company}
-          </button>
-          {shownCities(job.cities).length ? ` · ${shownCities(job.cities).join(', ')}` : ''}
-        </span>
+        <div className="opening-identity">
+          <span className="opening-avatar" aria-hidden="true">
+            {job.company?.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase() || <BriefcaseIcon size={16} />}
+          </span>
+          <div className="opening-heading">
+            <button type="button" className="job-title opening-title" onClick={() => onOpen(job)} aria-haspopup="dialog" title="View opening details">
+              {job.title}
+            </button>
+            <button type="button" className="company-link opening-company" onClick={() => onOpen(job)} aria-haspopup="dialog" title="View company and opening details">
+              {company}
+            </button>
+            {shownCities(job.cities).length > 0 && (
+              <span className="opening-location"><MapPinIcon size={12} />{shownCities(job.cities).join(', ')}</span>
+            )}
+            {courseName && (
+              <span className="job-course opening-course">
+                <span className="dot" style={{ background: COURSE_COLORS[job.course] }} aria-hidden="true" />
+                {courseName}
+              </span>
+            )}
+          </div>
+        </div>
         {Boolean(job.leftOutBy || summary.any || job.sameCompany?.earlier || job.addedBy) && (
           <span className="job-tags">
             {job.leftOutBy && <span className="reason-pill">{LEFT_OUT_LABELS[job.leftOutBy]}</span>}
             <AddedByPill by={job.addedBy} />
             <HiringAgain same={job.sameCompany} />
+            {onReview && (job.contact.phone || job.contact.email) && (
+              <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => onReview(job)}>Review contacts</button>
+            )}
             {summary.any && (
               <button
                 type="button"
@@ -130,7 +138,7 @@ export default function JobRow({ job, courseName, expanded, onOpen, mayEdit, edi
         )}
       </td>
       <td className="nowrap" data-label="Experience">
-        {formatExperience(job)}
+        <span className="opening-experience"><BriefcaseIcon size={13} />{formatExperience(job)}</span>
       </td>
       <td data-label="Found on">
         <ul className="listings">

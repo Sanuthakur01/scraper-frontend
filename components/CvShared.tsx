@@ -1,5 +1,7 @@
 'use client';
 
+import StarContact from './StarContact';
+
 import { contactSourceClass } from '@/lib/contactSource';
 
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -145,6 +147,7 @@ export default function CvShared() {
                 <table className="data-table cv-table">
                   <thead>
                     <tr>
+                      <th className="row-index" scope="col" aria-label="Index">#</th>
                       <th scope="col">Shared</th>
                       <th scope="col">Student</th>
                       <th scope="col">HR contact</th>
@@ -154,11 +157,12 @@ export default function CvShared() {
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.map((row) => {
+                    {shown.map((row, index) => {
                       const course = courses.find((c) => c.id === row.job.course);
                       const feedback = row.feedback!;
                       return (
                         <tr key={row.id}>
+                          <td className="row-index">{index + 1}</td>
                           <td className="nowrap">
                             <time dateTime={feedback.at}>{when(feedback.at)}</time>
                             <span className="cv-sub">by {personName(feedback.by)}</span>
@@ -172,7 +176,7 @@ export default function CvShared() {
                                 {row.field === 'phone' ? <PhoneIcon size={13} /> : <MailIcon size={13} />}
                                 <span className="sr-only">{row.field === 'phone' ? 'Phone' : 'Email'}</span>
                               </span>
-                              <span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span>
+                              <StarContact jobId={String(row.job.id)} field={row.field} value={row.value} starredContact={row.starredContact}><span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span></StarContact>
                               <CopyButton value={row.value} what={row.field === 'phone' ? 'phone number' : 'email'} />
                             </span>
                           </td>

@@ -1,5 +1,7 @@
 'use client';
 
+import StarContact from './StarContact';
+
 import { contactSourceClass } from '@/lib/contactSource';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -150,7 +152,7 @@ export default function ContactList({
                 {row.field === 'phone' ? <PhoneIcon size={13} /> : <MailIcon size={13} />}
                 <span className="sr-only">{row.field === 'phone' ? 'Phone' : 'Email'}</span>
               </span>
-              <span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span>
+              <StarContact jobId={String(row.job.id)} field={row.field} value={row.value} starredContact={row.starredContact}><span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span></StarContact>
               <CopyButton value={row.value} what={row.field === 'phone' ? 'phone number' : 'email'} />
             </span>
             <span className="ci-job">

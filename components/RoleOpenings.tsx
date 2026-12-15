@@ -96,6 +96,7 @@ export default function RoleOpenings({ role, title, noun, description, period, c
             <table className="data-table jobs-table role-table">
               <thead>
                 <tr>
+                  <th className="row-index" scope="col" aria-label="Index">#</th>
                   <th scope="col">Job</th>
                   <th scope="col">Experience</th>
                   <th scope="col">Found on</th>
@@ -104,8 +105,9 @@ export default function RoleOpenings({ role, title, noun, description, period, c
                 </tr>
               </thead>
               <tbody>
-                {items.map((job) => (
+                {items.map((job, index) => (
                   <JobRow
+                    rowNumber={first + index}
                     key={job._id}
                     job={job}
                     expanded={false}

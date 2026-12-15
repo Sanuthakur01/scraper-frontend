@@ -3,13 +3,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { ApiError, sendJson } from './api';
 import { applyFollowUp, withEmailAssignments, followUpBody, outcomeKey, targetsOf, type FollowUpOp } from './performance';
-import type { ContactOutcome, PerformanceResponse, PerformanceRow } from './types';
+import type { ContactOutcome, OpeningContact } from './types';
 
 export type SaveState = { state: 'saving' | 'saved' | 'error'; message?: string };
 
 type Waiting = { id: number; op: FollowUpOp };
 type Entry = { confirmed: ContactOutcome[]; waiting: Waiting[] }; // the server's last answer, and the changes still on their way
-type Answer = { outcomes: ContactOutcome[]; jobs?: Record<string, { outcomes: ContactOutcome[] }> };
+type Answer = { assignedTo?: string[]; outcomes: ContactOutcome[]; jobs?: Record<string, { outcomes: ContactOutcome[] }> };
 
 // The follow-ups of GET /performance's numbers and emails, with the changes made on this page since it loaded:
 // shown at once, before the server answers. A number's saves go one after another, in the order they were made,
@@ -18,8 +18,12 @@ type Answer = { outcomes: ContactOutcome[]; jobs?: Record<string, { outcomes: Co
 // Assign numbers page. onSaved: called once the server has taken a change (e.g. to count a CV shared at once).
 // A row standing for a number at several openings (numberRows) saves at them together: `openings`, sent in one
 // change (targetsOf). A student given a number they already have at another opening: the person is asked first.
-export function useFollowUps(data: PerformanceResponse | null, onSaved?: (row: PerformanceRow, op: FollowUpOp) => void) {
-  const [changes, setChanges] = useState<{ base: PerformanceResponse | null; map: Record<string, Entry> }>({ base: null, map: {} });
+export function useFollowUps<T extends OpeningContact>(
+  data: { rows: T[]; students: string[] } | null,
+  onSaved?: (row: T, op: FollowUpOp, assignedTo?: string[]) => void,
+  endpoint = 'outcomes',
+) {
+  const [changes, setChanges] = useState<{ base: typeof data; map: Record<string, Entry> }>({ base: null, map: {} });
   const [saves, setSaves] = useState<Record<string, SaveState | undefined>>({});
   const [added, setAdded] = useState<string[]>([]); // students named here, for the suggestions
   const queue = useRef<Record<string, Promise<void>>>({});
@@ -45,7 +49,7 @@ export function useFollowUps(data: PerformanceResponse | null, onSaved?: (row: P
   }, [data, added]);
 
   // openings: the rows the row stands for (itself first); the change is made at targetsOf them.
-  const save = (row: PerformanceRow, op: FollowUpOp, openings: PerformanceRow[] = [row]) => {
+  const save = (row: T, op: FollowUpOp, openings: T[] = [row]) => {
     if (!data) return;
     const base = data;
     const key = outcomeKey(row); // the row's saves go one after another; its save state shows on it
@@ -105,7 +109,7 @@ export function useFollowUps(data: PerformanceResponse | null, onSaved?: (row: P
       try {
         let answer: Answer;
         try {
-          answer = await sendJson<Answer>('outcomes', 'PUT', body);
+          answer = await sendJson<Answer>(endpoint, 'PUT', body);
         } catch (err) {
           // The student has it already at another opening (the server says where): given again only if asked for.
           if (!(err instanceof ApiError && err.body?.code === 'already-has')) throw err;
@@ -114,12 +118,12 @@ export function useFollowUps(data: PerformanceResponse | null, onSaved?: (row: P
             settle(null);
             return;
           }
-          answer = await sendJson<Answer>('outcomes', 'PUT', { ...body, again: true });
+          answer = await sendJson<Answer>(endpoint, 'PUT', { ...body, again: true });
         }
         settle(answer);
         const named = 'add' in op ? op.add : 'remove' in op ? '' : op.student;
         if (named) setAdded((names) => (names.includes(named) ? names : [...names, named]));
-        onSaved?.(row, op);
+        onSaved?.(row, op, answer.assignedTo);
       } catch (err) {
         settle(null);
         failed.current[key] = `Not saved: ${err instanceof ApiError || err instanceof Error ? err.message : 'try again'}`;

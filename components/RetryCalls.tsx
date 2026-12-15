@@ -1,5 +1,7 @@
 'use client';
 
+import StarContact from './StarContact';
+
 import { contactSourceClass } from '@/lib/contactSource';
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
@@ -23,17 +25,19 @@ const RETRY: RemarkStatus[] = ['dnp', 'busy', 'switched-off'];
 // list (and what is copied).
 export default function RetryCalls({
   courses,
+  endpoint = 'review',
   opening,
   onOpenJob,
 }: {
   courses: Course[];
+  endpoint?: 'review' | 'opening-retries';
   opening: Opening | null;
   onOpenJob: (id: string, job: ReviewRow['job']) => void;
 }) {
   const today = istDayOf(new Date().toISOString());
   const yesterday = addDays(today, -1);
   // Yesterday and today: a call tried again today is left out.
-  const review = useApi<ReviewResponse>('review', { from: yesterday, to: today }, { auth: true });
+  const review = useApi<ReviewResponse>(endpoint, { from: yesterday, to: today }, { auth: true });
   const [remark, setRemark] = useState<RemarkStatus | ''>('');
   const [all, setAll] = useState(false);
   const [copied, setCopied] = useState<{ count: number; failed: boolean } | null>(null);
@@ -123,7 +127,7 @@ export default function RetryCalls({
                   {row.field === 'phone' ? <PhoneIcon size={13} /> : <MailIcon size={13} />}
                   <span className="sr-only">{row.field === 'phone' ? 'Phone' : 'Email'}</span>
                 </span>
-                <span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span>
+                <StarContact jobId={String(row.job.id)} field={row.field} value={row.value} starredContact={row.starredContact}><span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span></StarContact>
                 <CopyButton value={row.value} what={row.field === 'phone' ? 'phone number' : 'email'} />
               </span>
               <span className="retry-job">

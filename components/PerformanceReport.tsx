@@ -1,5 +1,7 @@
 'use client';
 
+import StarContact from './StarContact';
+
 import { contactSourceClass } from '@/lib/contactSource';
 
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -228,12 +230,14 @@ export default function PerformanceReport() {
   );
 
 
+  let visibleRow = 0;
   const renderNode = (node: PerfNode): ReactNode => {
     const isOpen = open.has(node.id);
     const depth = { '--depth': node.depth } as CSSProperties;
     return (
       <Fragment key={node.id}>
         <tr className={`perf-row level-${node.level} ${isOpen ? 'is-open' : ''}`}>
+          <td className="row-index">{++visibleRow}</td>
           <th scope="row">
             <div className="perf-name" style={depth}>
               <button
@@ -282,13 +286,14 @@ export default function PerformanceReport() {
             const points = POINTS[row.field] + POINTS.cvShared * cvs.length;
             return (
               <tr key={`${row.record}-${row.field}-${row.value}`} className="perf-leaf">
+                <td className="row-index">{++visibleRow}</td>
                 <td colSpan={5}>
                   <div className="perf-name" style={{ '--depth': node.depth + 1 } as CSSProperties}>
                     <span className={`perf-kind ${row.field}`}>
                       {row.field === 'phone' ? <PhoneIcon size={13} /> : <MailIcon size={13} />}
                       {row.field === 'phone' ? 'Phone' : 'Email'}
                     </span>
-                    <span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span>
+                    <StarContact jobId={String(row.job.id)} field={row.field} value={row.value} starredContact={row.starredContact}><span className={`perf-value ${contactSourceClass(row.foundBy)}`}>{row.value}</span></StarContact>
                     <time className="muted perf-time" dateTime={row.at} title={formatDateTime(row.at)}>
                       added {formatUpdated(row.at)}
                     </time>
@@ -312,6 +317,7 @@ export default function PerformanceReport() {
             .map((e) => (
               // A CV shared on a number found before the period: its own line, with its points.
               <tr key={`cv-${e.at}-${e.field}-${e.key}-${e.student}`} className="perf-leaf perf-cv-leaf">
+                <td className="row-index">{++visibleRow}</td>
                 <td colSpan={5}>
                   <div className="perf-name" style={{ '--depth': node.depth + 1 } as CSSProperties}>
                     <span className="perf-kind cv">
@@ -468,6 +474,7 @@ export default function PerformanceReport() {
             <table className="data-table perf-table">
               <thead>
                 <tr>
+                  <th className="row-index" scope="col" aria-label="Index">#</th>
                   <th scope="col">Person, then course, company and job</th>
                   <th scope="col" className="num hide-sm">
                     Phones
@@ -505,6 +512,7 @@ export default function PerformanceReport() {
               <tbody>{tree.map(renderNode)}</tbody>
               <tfoot>
                 <tr>
+                  <td className="row-index" />
                   <th scope="row">All</th>
                   <td className="num hide-sm">{formatNumber(totals.phones)}</td>
                   <td className="num hide-sm">{formatNumber(totals.emails)}</td>

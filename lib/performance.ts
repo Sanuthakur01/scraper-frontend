@@ -2,7 +2,7 @@
 // added (GET /api/performance, one row each), grouped person → course → company → job, each level
 // with its own counts. The rows under a job are the final grain: each number and email, and when.
 import type { Period } from './format';
-import type { ContactOutcome, CourseId, CvSharedEvent, PerformanceRow, RemarkEntry, RemarkStatus } from './types';
+import type { ContactOutcome, CourseId, CvSharedEvent, OpeningContact, PerformanceRow, RemarkEntry, RemarkStatus } from './types';
 
 // The remarks the calling team chooses from (the server's REMARKS), in the order shown, and the colour
 // each shows in: good (CV shared), warn (try again), bad (dead end), neutral.
@@ -52,7 +52,7 @@ export const hasStudent = (row: Pick<PerformanceRow, 'outcomes' | 'assignedByOpe
 
 // Count all emails at an opening as assigned once at least two of its five or more
 // distinct emails have students. This changes counts/filters, never actual follow-ups.
-export function withEmailAssignments(rows: PerformanceRow[]): PerformanceRow[] {
+export function withEmailAssignments<T extends OpeningContact>(rows: T[]): T[] {
   const jobs = new Map<string, Map<string, boolean>>();
   for (const row of rows) {
     if (row.field !== 'email') continue;
@@ -97,33 +97,19 @@ export function followUpBody(op: FollowUpOp) {
   return { student: op.student, status: op.status, note: op.status === 'other' ? (op.note ?? '') : '' };
 }
 
-// The follow-ups after a change, as the server makes them (shown at once, before it answers): a student given it
-// twice (in any case) has it once; the first student given it takes over a remark made before anyone was; a
-// remark for a student who doesn't have it gives it to them, and is added after their earlier ones (when and by
-// whom: not known until the server answers); taken back, their remarks go too.
+// Optimistic changes mirror the server: only assigned students can receive a review.
 export function applyFollowUp(outcomes: ContactOutcome[], op: FollowUpOp): ContactOutcome[] {
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   if ('remove' in op) return outcomes.filter((o) => !(o.student && same(o.student, op.remove)));
-  const student = 'add' in op ? op.add : op.student;
-  const remark = 'add' in op ? null : { status: op.status, note: op.status === 'other' ? (op.note ?? '') : '' };
-  const withRemark = (o: ContactOutcome): ContactOutcome =>
-    !remark
-      ? o
-      : remark.status
-        ? { ...o, status: remark.status, note: remark.note, history: [...remarkHistory(o), { status: remark.status, note: remark.note, at: null, by: null }] }
-        : { ...o, status: '', note: '', history: [] };
-  const named = outcomes.filter((o) => o.student);
-  const loose = outcomes.find((o) => !o.student);
-  const mine = student ? named.find((o) => same(o.student, student)) : loose;
-  const blank = (name: string): ContactOutcome => ({ student: name, status: '', note: '', history: [], updatedAt: null, updatedBy: null });
-  if (mine) {
-    if (!remark) return outcomes;
-    if (!student && !remark.status) return outcomes.filter((o) => o !== mine); // the number's own remarks, cleared
-    return outcomes.map((o) => (o === mine ? withRemark(o) : o));
+  if ('add' in op) {
+    if (!op.add || outcomes.some((o) => same(o.student, op.add))) return outcomes;
+    return [...outcomes, { student: op.add, status: '', note: '', history: [], updatedAt: null, updatedBy: null }];
   }
-  if (!student) return remark?.status ? [...outcomes, withRemark(blank(''))] : outcomes;
-  if (!named.length && loose) return outcomes.map((o) => (o === loose ? withRemark({ ...o, student }) : o));
-  return [...outcomes, withRemark(blank(student))];
+  if (!op.student || !op.status) return outcomes;
+  const remark = { status: op.status, note: op.status === 'other' ? (op.note ?? '') : '' };
+  return outcomes.map((o) => same(o.student, op.student)
+    ? { ...o, ...remark, history: [...remarkHistory(o), { ...remark, at: null, by: null }] }
+    : o);
 }
 
 // The numbers and emails of some rows, for the clipboard: each once (however it was written: "+91 98100 00001"
@@ -217,7 +203,7 @@ export function numberRows(rows: PerformanceRow[]): NumberRow[] {
 }
 
 // The openings a change to a number's follow-ups is made at (PUT /outcomes does the same): a remark on a student's
-// call at the ones where they have it (at all of them when none: it is given to them first); anything else at all.
+// call at the ones where they have it; anything else at all.
 export function targetsOf<T extends Pick<PerformanceRow, 'outcomes'>>(openings: T[], op: FollowUpOp): T[] {
   if (!('status' in op) || !op.student) return openings;
   const student = op.student.toLowerCase();
