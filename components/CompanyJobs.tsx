@@ -8,6 +8,7 @@ import { contactSummary, ContactIcons } from './ContactForm';
 import { ExternalIcon } from './Icons';
 import JobDetailsModal from './JobDetailsModal';
 import WorkingStatus from './WorkingStatus';
+import OpeningNote from './OpeningNote';
 
 // One company's openings (every spelling of its name), with course pills on top to see one course's
 // postings: "All · 12", "Data Analyst · 5", … A job opens its details window (HR details, students,
@@ -101,6 +102,7 @@ export default function CompanyJobs({ companyKey, courses, days, all = false, la
                     </span>
                     {job.leftOutBy && <span className="reason-pill">{LEFT_OUT_LABELS[job.leftOutBy]}</span>}
                     <WorkingStatus jobId={job._id} />
+                    <OpeningNote text={job.contact.remarks} />
                   </td>
                   <td className="nowrap">
                     <span className="job-course">

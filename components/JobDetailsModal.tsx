@@ -801,9 +801,14 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
                   Close
                 </button>
                 {mayEdit && (
-                  <button type="button" className="btn btn-primary" data-entry="edit" onClick={() => startEditing()}>
-                    <PencilIcon size={15} /> Edit details
-                  </button>
+                  <>
+                    <button type="button" className="btn" onClick={() => startEditing('remarks')}>
+                      <NoteIcon size={15} /> Notes
+                    </button>
+                    <button type="button" className="btn btn-primary" data-entry="edit" onClick={() => startEditing()}>
+                      <PencilIcon size={15} /> Edit details
+                    </button>
+                  </>
                 )}
               </div>
             </>

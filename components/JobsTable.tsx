@@ -102,7 +102,7 @@ interface Props {
 // The job list: search and filters, one row per job (each job once, however many sites list it).
 // "HR contact" (names, numbers, emails) and "Assigned to" are edited in place with the pencil; clicking a
 // company name opens the job's details window with everything about it. It fits a laptop's width as it
-// opens; Expand adds salary, skills, notes and more, and ← → scroll to them. On phones each
+// opens; Expand adds salary, skills and more, and ← → scroll to them. On phones each
 // job is a card.
 export default function JobsTable({ courses, meta, period, filterState, lockedCourse, title = 'Jobs', dashboardRevision, onAdded }: Props) {
   const { filters, setFilters, search, setSearch, show } = filterState;

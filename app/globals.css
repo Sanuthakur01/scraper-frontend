@@ -2720,6 +2720,56 @@ button.kpi-total:hover .kpi-go {
   min-height: 28px;
 }
 
+.cell-edit-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.cell-edit-actions .cell-edit {
+  margin-left: 0;
+}
+
+.cell-edit.cell-notes-button {
+  display: inline-flex;
+  gap: 4px;
+  width: auto;
+  padding: 0 6px;
+  font: inherit;
+  font-size: var(--text-caption);
+  color: var(--accent-text);
+}
+
+.opening-note {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+  color: var(--text-secondary);
+  font-size: var(--text-footnote);
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.opening-note-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent-text);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.opening-note p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+
 .cell-values {
   flex: 1 1 auto;
   min-width: 0;

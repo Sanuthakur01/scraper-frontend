@@ -13,6 +13,7 @@ import AddJobForm from './AddJobForm';
 import { useAccess } from './AuthGate';
 import Avatar from './Avatar';
 import WorkingStatus from './WorkingStatus';
+import OpeningNote from './OpeningNote';
 import { contactSummary, ContactIcons } from './ContactForm';
 import { useJobWindow } from './ContactList';
 import { BriefcaseIcon, CheckIcon, ChevronLeftIcon, CloseIcon, ExternalIcon, LayersIcon, PhoneIcon, PlusIcon, SearchIcon, UsersIcon } from './Icons';
@@ -228,6 +229,7 @@ export default function AddedJobs() {
                                 {job.company || 'Company not shown'}
                                 {cities.length ? ` · ${cities.join(', ')}` : ''}
                               </span>
+                              <OpeningNote text={job.contact.remarks} />
                             </th>
                             <td className="nowrap">
                               {c ? (

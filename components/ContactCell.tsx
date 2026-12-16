@@ -26,6 +26,7 @@ import {
 import { CheckIcon, CloseIcon, ExternalIcon, LinkIcon, MailIcon, NoteIcon, PencilIcon, PhoneIcon, UserIcon, UsersIcon } from './Icons';
 import { KnownHr } from './KnownHr';
 import { useWorkingOn } from '@/lib/openingPresence';
+import OpeningNote from './OpeningNote';
 
 // One column of the job list's HR details. "HR contact" holds three fields (HR names, phone numbers,
 // emails) so the list fits the window; the others hold one (students, notes, HR profile links). It shows
@@ -59,10 +60,11 @@ export const hrHead = (c: ContactColumn) => (
   </th>
 );
 
-// Expand adds these after its own columns. Notes are here (and in the details window), not in the
-// list as it opens, so the list fits the window without scrolling sideways.
+// Notes are edited in the HR contact cell and shown in every opening, even without Expand.
+export const NOTES_COLUMN: ContactColumn = { key: 'remarks', label: 'Notes', fields: ['remarks'], add: 'Add a note', icon: <NoteIcon size={13} /> };
+
+// Expand adds these after its own columns.
 export const EXTRA_COLUMNS: ContactColumn[] = [
-  { key: 'remarks', label: 'Notes', fields: ['remarks'], add: 'Add a note', icon: <NoteIcon size={13} /> },
   { key: 'hrProfile', label: 'HR profile', fields: ['hrProfile'], add: 'Add profile link', icon: <LinkIcon size={13} /> },
 ];
 
@@ -134,15 +136,17 @@ interface Props {
   mayEdit: boolean;
   editing: boolean;
   onEdit: () => void; // open this cell's editor (closes any other)
+  onNotes?: () => void;
   onClose: () => void;
   onSaved: (job: Job) => void;
 }
 
-export default function ContactCell({ job, column, mayEdit, editing, onEdit, onClose, onSaved }: Props) {
+export default function ContactCell({ job, column, mayEdit, editing, onEdit, onNotes, onClose, onSaved }: Props) {
   useWorkingOn(job._id, editing && mayEdit);
   const { fields } = column;
   const grouped = fields.length > 1;
-  const originals = Object.fromEntries(fields.map((field) => [field, textOf(job, field)])) as Record<FieldKey, string>;
+  // Keep both editor drafts initialized when the same cell switches between contacts and notes.
+  const originals = Object.fromEntries((Object.keys(FIELD) as FieldKey[]).map((field) => [field, textOf(job, field)])) as Record<FieldKey, string>;
   const [texts, setTexts] = useState(originals);
   const [errors, setErrors] = useState<FieldErrors>({});
   // HR contact columns: where the contact was found, needed when they are added or changed.
@@ -159,6 +163,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
   const boxes = useRef<Partial<Record<FieldKey, HTMLTextAreaElement | null>>>({});
   const startedFrom = useRef<FollowUpInput | null>(null); // the details as this page showed them when editing began
   const pencil = useRef<HTMLButtonElement>(null);
+  const notesButton = useRef<HTMLButtonElement>(null);
   const baseId = useId();
 
   const changed = fields.some((field) => texts[field] !== originals[field]) || (contactColumn && foundBy !== savedFoundBy);
@@ -184,7 +189,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
     focusBox(fields[0]);
     boxes.current[fields[0]]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when it opens
-  }, [editing]);
+  }, [editing, column.key]);
 
   // A click anywhere outside the cell puts it back as it was (not while saving). Another cell's pencil
   // opens that one instead (closing this one only then, so the other doesn't move from under the pointer).
@@ -208,7 +213,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
   const cancel = () => {
     if (saving) return;
     onClose();
-    requestAnimationFrame(() => pencil.current?.focus());
+    requestAnimationFrame(() => (fields.includes('remarks') ? notesButton : pencil).current?.focus());
   };
 
   const save = async () => {
@@ -239,7 +244,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
       onSaved(saved);
       onClose();
       setJustSaved(true);
-      requestAnimationFrame(() => pencil.current?.focus());
+      requestAnimationFrame(() => (fields.includes('remarks') ? notesButton : pencil).current?.focus());
     } catch (err) {
       const message = (err as Error).message;
       const detail = err instanceof ApiError ? err.detail : '';
@@ -274,7 +279,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
             const list = field !== 'remarks';
             return (
               <div className="cell-field" key={field}>
-                {grouped && (
+                {(grouped || field === 'remarks') && (
                   <label className="cell-field-label" htmlFor={id}>
                     {FIELD[field].icon}
                     {FIELD[field].label}
@@ -304,7 +309,7 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
                       save();
                     }
                   }}
-                  placeholder={list ? `${LISTS[field].first}${grouped ? '' : '\n…one per line'}` : 'e.g. Called HR, send CVs by Friday'}
+                  placeholder={list ? `${LISTS[field].first}${grouped ? '' : '\n…one per line'}` : 'e.g. No phone number found. Emailed the company for HR contact details.'}
                   aria-label={`${FIELD[field].label} for ${job.title} at ${company}`}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? `${id}-error` : `${baseId}-hint`}
@@ -432,11 +437,19 @@ export default function ContactCell({ job, column, mayEdit, editing, onEdit, onC
           </button>
         )}
         {mayEdit && column.key !== 'assignedTo' && (
-          <button ref={pencil} type="button" className="cell-edit" onClick={onEdit} title={action} aria-label={`${action} for ${job.title}`}>
-            <PencilIcon size={13} />
-          </button>
+          <div className="cell-edit-actions">
+            <button ref={pencil} type="button" className="cell-edit" onClick={onEdit} title={action} aria-label={`${action} for ${job.title}`}>
+              <PencilIcon size={13} />
+            </button>
+            {onNotes && (
+              <button ref={notesButton} type="button" className="cell-edit cell-notes-button" onClick={onNotes} title="Add or edit notes" aria-label={`Notes for ${job.title} at ${company}`}>
+                <NoteIcon size={13} /> Notes
+              </button>
+            )}
+          </div>
         )}
       </div>
+      {column.key === 'contact' && <OpeningNote text={job.contact.remarks} />}
     </td>
   );
 }

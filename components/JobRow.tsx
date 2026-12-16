@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { adderFirstName, adderName } from '@/lib/addedJob';
 import { COURSE_COLORS, formatDate, formatDateTime, formatExperience, formatPosted, LEFT_OUT_LABELS, listingOrder, listingTitle, shownCities } from '@/lib/format';
 import type { AddedBy, Job } from '@/lib/types';
-import ContactCell, { CONTACT_COLUMNS, EXTRA_COLUMNS, type ContactColumn } from './ContactCell';
+import ContactCell, { CONTACT_COLUMNS, EXTRA_COLUMNS, NOTES_COLUMN, type ContactColumn } from './ContactCell';
 import { contactSummary, ContactIcons } from './ContactForm';
 import { BriefcaseIcon, ExternalIcon, MapPinIcon, PlusIcon } from './Icons';
 import { HiringAgain } from './KnownHr';
@@ -62,7 +62,7 @@ interface Props {
   rowNumber: number;
   job: Job;
   courseName?: string; // shown under the title when the list has several courses
-  expanded: boolean; // also show salary, skills, when we found it, notes and HR profile links
+  expanded: boolean; // also show salary, skills, when we found it and HR profile links
   onOpen: (job: Job) => void; // the company name was clicked: open the job's details window
   mayEdit: boolean; // the signed-in person's role may edit HR details
   editing: string | null; // the key of the HR column being edited in this row, if any
@@ -82,10 +82,11 @@ export default function JobRow({ rowNumber, job, courseName, expanded, onOpen, m
     <ContactCell
       key={column.key}
       job={job}
-      column={column}
+      column={column.key === 'contact' && editing === 'remarks' ? NOTES_COLUMN : column}
       mayEdit={mayEdit && (column.key !== 'assignedTo' || Boolean(onReview && (job.contact.phone || job.contact.email)))}
-      editing={editing === column.key}
+      editing={editing === column.key || (column.key === 'contact' && editing === 'remarks')}
       onEdit={() => column.key === 'assignedTo' ? onReview?.(job) : onEdit(column.key)}
+      onNotes={column.key === 'contact' ? () => onEdit('remarks') : undefined}
       onClose={() => onEdit(null)}
       onSaved={onSaved}
     />
