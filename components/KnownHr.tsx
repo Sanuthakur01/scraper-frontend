@@ -1,6 +1,7 @@
 'use client';
 
 import { contactSourceClass } from '@/lib/contactSource';
+import { useWorkingOn } from '@/lib/openingPresence';
 
 import { useState } from 'react';
 import { ApiError, sendJson } from '@/lib/api';
@@ -39,6 +40,7 @@ interface Props {
 export function KnownHr({ job, mayEdit, onSaved, compact = false }: Props) {
   const hr = job.sameCompany?.hr;
   const [busy, setBusy] = useState(false);
+  useWorkingOn(job._id, busy);
   const [error, setError] = useState('');
   const [all, setAll] = useState(false);
   if (!hr) return null;

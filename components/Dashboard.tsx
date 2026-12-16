@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useApi } from '@/lib/api';
 import { formatDay, formatNumber, percent, periodFrom, periodParams, siteNames, TEAM_PLATFORM } from '@/lib/format';
 import { useJobFilters, type ShowJobs } from '@/lib/jobFilters';
-import type { InsightsResponse, Meta, PlatformsResponse, RoleJobsResponse, Summary, TrendsResponse } from '@/lib/types';
+import type { InsightsResponse, Meta, PlatformsResponse, Summary, TrendsResponse } from '@/lib/types';
 import AddJobForm from './AddJobForm';
 import { useAccess } from './AuthGate';
 import { useJobWindow } from './ContactList';
@@ -92,8 +92,6 @@ export default function Dashboard() {
   const platforms = useApi<PlatformsResponse>('platforms', { ...range, r });
   const trends = useApi<TrendsResponse>('trends', { days: 30, r });
   const insights = useApi<InsightsResponse>('insights', { ...range, r });
-  // The SRE Openings tile: just the count (one job's worth of list).
-  const sre = useApi<RoleJobsResponse>('role-jobs', { role: 'sre', ...range, limit: 1, r }, { auth: true, skip: !full });
   // The window of a job opened from "Add a job" (the same posting already stored, or the job just saved).
   const { showJob, modal } = useJobWindow(meta.data?.courses, () => setAdded((n) => n + 1));
 
@@ -139,7 +137,9 @@ export default function Dashboard() {
 
       <GlobalSearch courses={courses} />
 
-      <StatTiles courses={courses} state={summary} period={period} onShowAll={() => showJobs({}, 'All new jobs')} sre={full ? sre : undefined} onCourse={full ? undefined : (course) => showJobs({ course: course.id }, course.name)} />
+      <StatTiles courses={courses} state={summary} period={period} onShowAll={() => showJobs({}, 'All new jobs')}
+        onProductionSre={() => showJobs({ course: 'production-sre' }, 'Production + SRE')}
+        onCourse={full ? undefined : (course) => showJobs({ course: course.id }, course.name)} />
 
       <JobsTable
         courses={courses}

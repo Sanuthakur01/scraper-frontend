@@ -6,6 +6,8 @@ import ContactCell, { CONTACT_COLUMNS, EXTRA_COLUMNS, type ContactColumn } from 
 import { contactSummary, ContactIcons } from './ContactForm';
 import { BriefcaseIcon, ExternalIcon, MapPinIcon, PlusIcon } from './Icons';
 import { HiringAgain } from './KnownHr';
+import WorkingStatus from './WorkingStatus';
+import OpeningTitle from './OpeningTitle';
 
 const SKILLS_SHOWN = 3;
 
@@ -99,7 +101,7 @@ export default function JobRow({ rowNumber, job, courseName, expanded, onOpen, m
           </span>
           <div className="opening-heading">
             <button type="button" className="job-title opening-title" onClick={() => onOpen(job)} aria-haspopup="dialog" title="View opening details">
-              {job.title}
+              <OpeningTitle job={job} />
             </button>
             <button type="button" className="company-link opening-company" onClick={() => onOpen(job)} aria-haspopup="dialog" title="View company and opening details">
               {company}
@@ -115,6 +117,7 @@ export default function JobRow({ rowNumber, job, courseName, expanded, onOpen, m
             )}
           </div>
         </div>
+        <WorkingStatus jobId={job._id} />
         {Boolean(job.leftOutBy || summary.any || job.sameCompany?.earlier || job.addedBy) && (
           <span className="job-tags">
             {job.leftOutBy && <span className="reason-pill">{LEFT_OUT_LABELS[job.leftOutBy]}</span>}

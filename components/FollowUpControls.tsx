@@ -6,6 +6,8 @@ import { REMARKS, remarkHistory, remarkName, remarkWords, type FollowUpOp } from
 import type { ContactOutcome, PerformanceRow, RemarkEntry, RemarkStatus } from '@/lib/types';
 import type { SaveState } from '@/lib/useFollowUps';
 import { AlertIcon, CheckIcon, CloseIcon } from './Icons';
+import { useWorkingOn } from '@/lib/openingPresence';
+import WorkingStatus from './WorkingStatus';
 
 // The follow-up of one HR number or email: the students it was given to (a number can go to several), and how
 // each one's call went (remarks added one after another, the earlier ones kept), edited in place: each choice
@@ -242,7 +244,7 @@ export function FollowUps({
   readOnly = false,
   className = '',
 }: {
-  row: Pick<PerformanceRow, 'field' | 'value' | 'outcomes'>;
+  row: Pick<PerformanceRow, 'field' | 'value' | 'outcomes'> & { job?: { id: string }; openings?: { job: { id: string } }[] };
   listId: string;
   save?: SaveState;
   onChange: (op: FollowUpOp) => void;
@@ -251,6 +253,8 @@ export function FollowUps({
 }) {
   // After the first student is given it with Enter (or picked), the box for another one takes the focus.
   const [focusNext, setFocusNext] = useState(false);
+  const [focused, setFocused] = useState(false);
+  useWorkingOn(row.openings?.map((opening) => opening.job.id) ?? row.job?.id, !readOnly && (focused || save?.state === 'saving'));
   const outcomes = row.outcomes ?? [];
   const named = outcomes.filter((o) => o.student);
   const loose = outcomes.find((o) => !o.student);
@@ -329,7 +333,10 @@ export function FollowUps({
       ];
 
   return (
-    <div className={`followups ${className}`}>
+    <div className={`followups ${className}`}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
+      {row.job && <WorkingStatus jobId={row.job.id} />}
       {rows}
       {loose && (
         // Historical feedback without a student stays separate.

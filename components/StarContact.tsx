@@ -6,6 +6,7 @@ import { sendJson } from '@/lib/api';
 import { phoneKey } from '@/lib/addedJob';
 import type { Job, StarredContact } from '@/lib/types';
 import { useAccess } from './AuthGate';
+import { useWorkingOn } from '@/lib/openingPresence';
 
 const CHANGED = 'ijf-contact-star-changed';
 const OPENED = 'ijf-contact-star-menu';
@@ -25,6 +26,7 @@ export default function StarContact({ jobId, field, value, starredContact, onSav
   const [star, setStar] = useState(() => savedStars.has(jobId) ? savedStars.get(jobId) : starredContact);
   const [menu, setMenu] = useState<{ x: number; y: number; host: Element; trigger: HTMLElement } | null>(null);
   const [saving, setSaving] = useState(false);
+  useWorkingOn(jobId, Boolean(menu) || saving);
   const [error, setError] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
   const actionRef = useRef<HTMLButtonElement>(null);

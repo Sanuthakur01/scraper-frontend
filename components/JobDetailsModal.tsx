@@ -42,6 +42,9 @@ import {
 } from './ContactForm';
 import { AlertIcon, BriefcaseIcon, BuildingIcon, CheckIcon, ChevronRightIcon, CloseIcon, CopyIcon, ExternalIcon, LinkIcon, MailIcon, MapPinIcon, NoteIcon, PencilIcon, PhoneIcon, PlusIcon, TargetIcon, UserIcon, UsersIcon } from './Icons';
 import { HiringAgain, KnownHr } from './KnownHr';
+import { useWorkingOn } from '@/lib/openingPresence';
+import WorkingStatus from './WorkingStatus';
+import OpeningTitle from './OpeningTitle';
 import { SectionError } from './PageParts';
 
 // Other openings listed under the same company name: how far back, and how many before "Show all".
@@ -286,6 +289,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
   const { contact } = job;
   const mayEdit = useAccess()?.can('edit-hr-details') ?? false; // the signed-in person's role (lib/access.ts)
   const editing = draft !== null;
+  useWorkingOn(job._id, editing && mayEdit);
   const original = useMemo(() => draftFrom(contact), [contact]);
   const changed = draft !== null && !sameDraft(draft, original);
   const course = courses.find((c) => c.id === job.course);
@@ -432,7 +436,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
           </span>
           <div className="job-modal-heading">
             <p className="job-modal-eyebrow">Opening details</p>
-            <h2 id={titleId}>{job.title}</h2>
+            <h2 id={titleId}><OpeningTitle job={job} /></h2>
             <p className="job-modal-job">{job.company || 'Company not shown'}</p>
             <div className="job-modal-tags">
               {course && (
@@ -459,6 +463,7 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
         <div className="job-modal-body" ref={body}>
           <div className="job-modal-grid">
             <section className={`modal-section contact-section ${editing ? 'is-editing' : ''}`} aria-labelledby={contactId}>
+              <WorkingStatus jobId={job._id} />
               <SectionHead
                 icon={<PhoneIcon size={16} />}
                 id={contactId}
@@ -811,5 +816,5 @@ function Modal({ job, courses, saved = {}, onClose, onSaved, onOpenJob }: Props)
 
 // Rendered at the end of the page (not inside a table or a side panel), so nothing around it can clip it.
 export default function JobDetailsModal(props: Props) {
-  return createPortal(<Modal {...props} />, document.body);
+  return createPortal(<Modal key={props.job._id} {...props} />, document.body);
 }

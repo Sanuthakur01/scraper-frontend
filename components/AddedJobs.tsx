@@ -12,6 +12,7 @@ import type { AddedJob, AddedJobsResponse, Meta } from '@/lib/types';
 import AddJobForm from './AddJobForm';
 import { useAccess } from './AuthGate';
 import Avatar from './Avatar';
+import WorkingStatus from './WorkingStatus';
 import { contactSummary, ContactIcons } from './ContactForm';
 import { useJobWindow } from './ContactList';
 import { BriefcaseIcon, CheckIcon, ChevronLeftIcon, CloseIcon, ExternalIcon, LayersIcon, PhoneIcon, PlusIcon, SearchIcon, UsersIcon } from './Icons';
@@ -219,6 +220,7 @@ export default function AddedJobs() {
                               )}
                             </td>
                             <th scope="row" className="added-job">
+                              <WorkingStatus jobId={job._id} />
                               <button type="button" className="activity-job" onClick={() => showJob(job)} aria-haspopup="dialog" title="Open: HR contact, students, notes and job details">
                                 {job.title}
                               </button>

@@ -20,6 +20,8 @@ import {
   FOUND_EARLIER,
   FOUND_POST,
   groupRows,
+  isNotGiven,
+  reviewCompanyKey,
   matchesReview,
   NO_REVIEW_FILTERS,
   perDay,
@@ -37,6 +39,8 @@ import { useAccess } from './AuthGate';
 import Avatar from './Avatar';
 import { AlertIcon, BuildingIcon, CheckIcon, ClockIcon, DownloadIcon, MailIcon, MessageIcon, PhoneIcon, SearchIcon, SendIcon, TrendIcon, UsersIcon } from './Icons';
 import { RemarkAdd, SaveMark } from './FollowUpControls';
+import { useWorkingOn } from '@/lib/openingPresence';
+import WorkingStatus from './WorkingStatus';
 import JobDetailsModal from './JobDetailsModal';
 import { CardHeader, PageError, PageHeader, PageSkeleton, SectionError } from './PageParts';
 import PeriodTabs from './PeriodTabs';
@@ -161,7 +165,8 @@ export default function ReviewBoard() {
   const summary = useMemo(() => summaryOf(rows), [rows]);
   const students = useApi<string[]>('student-suggestions').data ?? [];
   const filtered = useMemo(
-    () => rows.filter((row) => matchesReview(row, filters) || (stay.filters === filters && stay.ids.has(row.id))),
+    () => rows.filter((row) => (filters.remark !== 'not-given' || isNotGiven(row)) &&
+      (matchesReview(row, filters) || (stay.filters === filters && stay.ids.has(row.id)))),
     [rows, filters, stay],
   );
 
@@ -169,7 +174,7 @@ export default function ReviewBoard() {
     const groups = new Map<string, { key: string; name: string; rows: ReviewRow[] }>();
     for (const row of filtered) {
       const name = row.job.company?.trim() || 'Company not stated';
-      const key = (row.job.company?.trim().toLowerCase()) || row.job.id;
+      const key = reviewCompanyKey(row);
       const group: { key: string; name: string; rows: ReviewRow[] } = groups.get(key) ?? { key, name, rows: [] };
       group.rows.push(row);
       groups.set(key, group);
@@ -264,10 +269,9 @@ export default function ReviewBoard() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const waitingCompanies = new Set(rows.filter((row) => row.added && !row.student && !row.withStudents)
-    .map((row) => row.job.company?.trim().toLowerCase() || row.job.id)).size;
+  const waitingCompanies = new Set(rows.filter(isNotGiven).map(reviewCompanyKey)).size;
   const givenCompanies = new Set(rows.filter((row) => row.given?.inPeriod)
-    .map((row) => row.job.company?.trim().toLowerCase() || row.job.id)).size;
+    .map(reviewCompanyKey)).size;
   const s = summary;
   // Each tile opens exactly the numbers it counts in the list below.
   const tiles: { name: string; icon: ReactNode; tone: string; value: string; note: string; filter: RemarkFilter; label: string }[] = [
@@ -286,9 +290,9 @@ export default function ReviewBoard() {
       icon: <PhoneIcon size={16} />,
       tone: 'var(--text-secondary)',
       value: formatNumber(waitingCompanies),
-      note: `Companies with contacts not given to students ${words}`,
+      note: 'Companies with no contacts ever assigned',
       filter: 'not-given',
-      label: `${formatNumber(waitingCompanies)} companies with contacts not given to students yet`,
+      label: `${formatNumber(waitingCompanies)} companies with no contacts ever assigned to students`,
     },
     {
       name: 'Feedback recorded',
@@ -477,7 +481,7 @@ export default function ReviewBoard() {
                   {grouped ? 'Companies' : 'Numbers and emails'} {data && <span className="count-badge">{formatNumber(listCount)}</span>}
                 </span>
               }
-              description={grouped ? 'One row per company, with all matching emails and phone numbers together.' : `Each one added, given to a student, or called ${words}: who found it, who gave it to whom, and the feedback`}
+              description={filters.remark === 'not-given' ? 'Only companies with no contacts ever assigned to a student. All matching emails and phone numbers are shown together.' : grouped ? 'One row per company, with all matching emails and phone numbers together.' : `Each one added, given to a student, or called ${words}: who found it, who gave it to whom, and the feedback`}
               actions={
                 <button type="button" className="btn" onClick={download} disabled={!filtered.length}>
                   <DownloadIcon /> Download CSV
@@ -1017,6 +1021,8 @@ function ReviewLine({
   students: string[];
   save?: SaveState;
 }) {
+  const [working, setWorking] = useState(false);
+  useWorkingOn(row.openings?.map((opening) => opening.id) ?? row.job.id, working || save?.state === 'saving');
   const remark = row.feedback ? feedbackWords(row, row.feedback.status, row.feedback.note) : '';
   const nowRemark = feedbackWords(row, row.now?.status, row.now?.note);
   const awaiting = row.given?.inPeriod && !row.now?.status;
@@ -1025,6 +1031,7 @@ function ReviewLine({
     <tr>
       <td className="row-index">{index + 1}</td>
       <td className="review-contact">
+        <WorkingStatus jobId={row.job.id} />
         <StarContact jobId={String(row.job.id)} field={row.field} value={row.value} starredContact={row.starredContact}><span className={`review-contact-value ${contactSourceClass(row.foundBy)}`}>
           {row.field === 'phone' ? <PhoneIcon size={13} /> : <MailIcon size={13} />}
           {row.value}
@@ -1111,7 +1118,8 @@ function ReviewLine({
           </span>
         )}
         {onRemark && (
-          <span className="remark-field review-add-remark">
+          <span className="remark-field review-add-remark" onFocusCapture={() => setWorking(true)}
+            onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setWorking(false); }}>
             <RemarkAdd
               field={row.field}
               hasRemarks={history.length > 0 || Boolean(row.now?.status)}

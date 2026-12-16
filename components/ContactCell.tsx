@@ -25,6 +25,7 @@ import {
 } from './ContactForm';
 import { CheckIcon, CloseIcon, ExternalIcon, LinkIcon, MailIcon, NoteIcon, PencilIcon, PhoneIcon, UserIcon, UsersIcon } from './Icons';
 import { KnownHr } from './KnownHr';
+import { useWorkingOn } from '@/lib/openingPresence';
 
 // One column of the job list's HR details. "HR contact" holds three fields (HR names, phone numbers,
 // emails) so the list fits the window; the others hold one (students, notes, HR profile links). It shows
@@ -138,6 +139,7 @@ interface Props {
 }
 
 export default function ContactCell({ job, column, mayEdit, editing, onEdit, onClose, onSaved }: Props) {
+  useWorkingOn(job._id, editing && mayEdit);
   const { fields } = column;
   const grouped = fields.length > 1;
   const originals = Object.fromEntries(fields.map((field) => [field, textOf(job, field)])) as Record<FieldKey, string>;

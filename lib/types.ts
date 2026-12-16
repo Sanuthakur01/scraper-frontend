@@ -34,6 +34,7 @@ export interface Meta {
 }
 
 export interface Summary {
+  productionSre?: { current: number; previous: number }; // distinct Production Support or SRE openings
   days: number;
   anchor: string;
   from: string; // the period's first and last IST day (both included)
@@ -151,6 +152,7 @@ export interface SkillGapsResponse {
 }
 
 export interface Job {
+  isSre?: boolean; // uses the server's SRE title rules
   starredContact?: StarredContact | null;
   _id: string;
   title: string;
@@ -471,6 +473,8 @@ export interface ReviewOpening {
   cities: string[];
 }
 export interface ReviewRow {
+  companyKey?: string; // canonical company group; unnamed/confidential companies stay per-job
+  companyHasAssignments?: boolean; // any contact ever assigned, across all jobs and dates
   starredContact?: StarredContact | null;
   foundBy?: string;
   id: string; // the number and the student (lower case): unique

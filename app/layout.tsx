@@ -5,6 +5,7 @@ import AppHeader from '@/components/AppHeader';
 import AiChat from '@/components/AiChat';
 import AuthGate, { AdminOnly } from '@/components/AuthGate';
 import { DataViewProvider } from '@/lib/dataView';
+import { OpeningPresenceProvider } from '@/lib/openingPresence';
 import './globals.css';
 
 // Downloaded at build time and served with the site: no request to Google from the browser.
@@ -29,9 +30,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* Sign-in first: nothing below (or its data) loads until the person has an allowed role. */}
         <AuthGate>
           <DataViewProvider>
-            <AppHeader />
-            {children}
-            <AdminOnly><AiChat /></AdminOnly>
+            <OpeningPresenceProvider>
+              <AppHeader />
+              {children}
+              <AdminOnly><AiChat /></AdminOnly>
+            </OpeningPresenceProvider>
           </DataViewProvider>
         </AuthGate>
         <footer className="app-footer">

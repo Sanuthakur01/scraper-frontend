@@ -85,8 +85,9 @@ export function statsOf(rows: ReviewRow[]): ReviewStats {
   };
 }
 
-// Added by the team in the period and not given to any student (now).
-export const isNotGiven = (row: ReviewRow) => Boolean(row.added) && !row.student && !row.withStudents;
+// Added in the period, unused, and the company has never had any contact assigned.
+export const isNotGiven = (row: ReviewRow) => Boolean(row.added) && !row.student && !row.withStudents && !row.companyHasAssignments;
+export const reviewCompanyKey = (row: ReviewRow) => row.companyKey || row.job.company?.trim().toLowerCase() || row.job.id;
 // A call whose feedback in the period is "CV shared" (the Review board's CV shared tile counts these): the Home
 // page's box and the CV shared page.
 export const isCvShared = (row: ReviewRow) => row.feedback?.status === 'cv-shared';

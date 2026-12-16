@@ -4,6 +4,8 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { ApiError, sendJson } from '@/lib/api';
 import type { ReviewRow } from '@/lib/types';
 import styles from './ReviewAssignment.module.css';
+import { useWorkingOn } from '@/lib/openingPresence';
+import WorkingStatus from './WorkingStatus';
 
 // An additive assignment: the existing students and their remarks are never sent back or replaced.
 export default function ReviewAssignment({ row, students, onAssigned }: {
@@ -15,6 +17,7 @@ export default function ReviewAssignment({ row, students, onAssigned }: {
   const [open, setOpen] = useState(false);
   const [student, setStudent] = useState('');
   const [saving, setSaving] = useState(false);
+  useWorkingOn(row.openings?.map((opening) => opening.id) ?? row.job.id, open || saving);
   const [error, setError] = useState('');
   const pending = useRef(false);
   const another = Boolean(row.student || row.withStudents);
@@ -56,6 +59,7 @@ export default function ReviewAssignment({ row, students, onAssigned }: {
 
   return (
     <div className={styles.assignment}>
+      {open && <WorkingStatus jobId={row.job.id} />}
       <button
         type="button"
         className="btn btn-sm"

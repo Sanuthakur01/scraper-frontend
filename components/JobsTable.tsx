@@ -189,7 +189,7 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
         icon={<ListIcon />}
         title={
           <>
-            {title}
+            {filters.course === 'sre' ? 'SRE openings' : filters.course === 'production-sre' ? 'Production + SRE openings' : title}
             {data && <span className="count-badge">{formatNumber(data.total)}</span>}
           </>
         }
@@ -224,11 +224,13 @@ export default function JobsTable({ courses, meta, period, filterState, lockedCo
         {!lockedCourse && (
           <select className="select" value={filters.course} onChange={setFilter('course')} aria-label="Course">
             <option value="">All courses</option>
+            {filters.course === 'production-support' && <option value="production-support">Production Support</option>}
             {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
+              <option key={c.id} value={c.id === 'production-support' ? 'production-sre' : c.id}>
+                {c.id === 'production-support' ? 'Production + SRE' : c.name}
               </option>
             ))}
+            <option value="sre">SRE only</option>
           </select>
         )}
         <select className="select" value={filters.platform} onChange={setFilter('platform')} aria-label="Site">
