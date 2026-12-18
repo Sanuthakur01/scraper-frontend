@@ -45,6 +45,7 @@ import JobDetailsModal from './JobDetailsModal';
 import { CardHeader, PageError, PageHeader, PageSkeleton, SectionError } from './PageParts';
 import PeriodTabs from './PeriodTabs';
 import ReviewAssignment from './ReviewAssignment';
+import HotFeedReport from './HotFeedReport';
 import assignmentStyles from './ReviewAssignment.module.css';
 
 // The Review board: how good the HR contacts turn out. From the activity record, for a period of people's
@@ -136,6 +137,15 @@ const REMARK_FILTERS: { value: RemarkFilter; label: string }[] = [
 ];
 
 export default function ReviewBoard() {
+  const params = useSearchParams();
+  if (params.get('report') === 'hot-feed') {
+    const period = periodFrom(params, ACTIVITY_PERIODS);
+    return <HotFeedReport key={periodQuery(period)} period={period} />;
+  }
+  return <ContactReview />;
+}
+
+function ContactReview() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const period = periodFrom(searchParams, ACTIVITY_PERIODS);
@@ -356,6 +366,8 @@ export default function ReviewBoard() {
       >
         {since && <span className="status-pill">Counted since {formatDate(since)}, when the activity record began</span>}
       </PageHeader>
+
+      <HotFeedReport compact key={periodQuery(period)} period={period} />
 
       {review.error ? (
         <SectionError what="the review board" error={review.error} onRetry={review.reload} />
