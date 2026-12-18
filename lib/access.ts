@@ -31,15 +31,15 @@ export const ROLE_LABELS: Record<Role, string> = {
 //   add-jobs         - add a job opening the scraper missed, and remove one they added (admins: anyone's)
 //   manage-interviews - the LMS's "Today's Interviews" (add and change the day's interviews; used by the LMS, not
 //                      this dashboard: kept here so the two lists stay the same)
-export type Permission = 'jobs-dashboard' | 'performance' | 'all-sections' | 'view' | 'edit-hr-details' | 'record-outcomes' | 'view-ai-usage' | 'add-jobs' | 'manage-interviews';
+export type Permission = 'jobs-dashboard' | 'hot-feed' | 'performance' | 'all-sections' | 'view' | 'edit-hr-details' | 'record-outcomes' | 'view-ai-usage' | 'add-jobs' | 'manage-interviews';
 
 export const PERMISSIONS: Record<Role, readonly Permission[]> = {
-  SUPER_ADMIN: ['view', 'jobs-dashboard', 'performance', 'all-sections', 'edit-hr-details', 'record-outcomes', 'view-ai-usage', 'add-jobs', 'manage-interviews'],
-  ADMIN: ['view', 'jobs-dashboard', 'performance', 'all-sections', 'edit-hr-details', 'record-outcomes', 'view-ai-usage', 'add-jobs', 'manage-interviews'],
-  PLACEMENT_STAFF: ['view', 'jobs-dashboard', 'edit-hr-details', 'add-jobs', 'manage-interviews'],
+  SUPER_ADMIN: ['view', 'hot-feed', 'jobs-dashboard', 'performance', 'all-sections', 'edit-hr-details', 'record-outcomes', 'view-ai-usage', 'add-jobs', 'manage-interviews'],
+  ADMIN: ['view', 'hot-feed', 'jobs-dashboard', 'performance', 'all-sections', 'edit-hr-details', 'record-outcomes', 'view-ai-usage', 'add-jobs', 'manage-interviews'],
+  PLACEMENT_STAFF: ['view', 'hot-feed', 'jobs-dashboard', 'edit-hr-details', 'add-jobs', 'manage-interviews'],
   RESEARCH_TEAM: ['view', 'jobs-dashboard', 'performance', 'edit-hr-details', 'record-outcomes', 'add-jobs'],
-  STUDENT_MANAGEMENT: ['view'],
-  PRE_PLACEMENT_STAFF: ['view', 'manage-interviews'],
+  STUDENT_MANAGEMENT: ['view', 'hot-feed'],
+  PRE_PLACEMENT_STAFF: ['view', 'hot-feed', 'manage-interviews'],
 };
 
 // The role written in a Clerk user's public metadata, as typed there (to show it on "No access").
@@ -63,7 +63,8 @@ export const can = (role: Role | null, permission: Permission) => role !== null 
 export function canOpenPage(role: Role | null, path: string) {
   const page = path.replace(/\/+$/, '') || '/';
   if (page === '/') return can(role, 'view');
-  if (page === '/dashboard' || page === '/hot-feed') return can(role, 'jobs-dashboard');
+  if (page === '/dashboard') return can(role, 'jobs-dashboard');
+  if (page === '/hot-feed') return can(role, 'hot-feed');
   if (page === '/performance') return can(role, 'performance');
   return can(role, 'all-sections');
 }

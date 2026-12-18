@@ -193,7 +193,7 @@ export default function HotFeed() {
     return ()=>clearInterval(timer);
   },[]);
   const {data,people,live,error,reload,change} = useHotFeed(selected);
-  const students = useApi<string[]>('student-suggestions');
+  const students = useApi<string[]>('hot-feed/student-suggestions');
   const restartList = () => { setLimit(40); setSelected(null); setChecked(new Set()); };
   const scoped = useMemo(()=>ready ? (data?.posts??[]).filter(p=>inView(p,view)) : [],[data,view,ready]);
   const cities = useMemo(()=>[...new Set(scoped.flatMap(p=>p.cities))].sort(),[scoped]);
