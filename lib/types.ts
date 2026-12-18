@@ -443,6 +443,7 @@ export interface CvSharedEvent {
 }
 
 export interface PerformanceResponse {
+  openingsByCourse?: Record<string, number>;
   days: number;
   cvShared?: CvSharedEvent[]; // the CVs shared in the period, for the points (absent from a server older than 26 Nov 2026)
   points?: { phone: number; email: number; cvShared: number }; // what each activity scores (lib/performance.ts POINTS)

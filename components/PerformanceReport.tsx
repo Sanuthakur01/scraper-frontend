@@ -196,6 +196,12 @@ export default function PerformanceReport() {
   const courses = meta.data.courses;
   const courseName = (id: string) => courses.find((c) => c.id === id)?.name ?? id;
   const totals = countsOf(rows, cvShared);
+  const jobsWithTotal = (jobs: number, courseIds: string[]) => {
+    const available = data?.openingsByCourse;
+    if (!available) return formatNumber(jobs);
+    const total = [...new Set(courseIds)].reduce((sum, id) => sum + (available[id] ?? 0), 0);
+    return <span className="nowrap" title="Jobs with contacts added / openings first found in the selected period and view. Contacts can belong to older openings.">{formatNumber(jobs)} <span className="muted">/ {formatNumber(total)}</span></span>;
+  };
   const since = data?.since ?? null;
   const today = istDayOf(new Date().toISOString());
   const startsBeforeTracking = since && data && data.from < istDayOf(since);
@@ -268,7 +274,7 @@ export default function PerformanceReport() {
           <td className="num">
             <span className="strong">{formatNumber(node.total)}</span>
           </td>
-          <td className="num">{formatNumber(node.jobs)}</td>
+          <td className="num">{node.level === 'course' ? jobsWithTotal(node.jobs, [node.course!]) : node.level === 'person' ? jobsWithTotal(node.jobs, node.children.map((c) => c.course!)) : formatNumber(node.jobs)}</td>
           <td className={`num given-col ${node.assigned ? '' : 'is-zero'}`}>{formatNumber(node.assigned)}</td>
           <td className={`num cv-col ${node.cvShared ? '' : 'is-zero'}`}>{formatNumber(node.cvShared)}</td>
           <td className="num ratio-col">{searchRatio(node, node.level)}</td>
@@ -405,7 +411,7 @@ export default function PerformanceReport() {
           }
           description={
             view === 'people'
-              ? "Most first. Each number and email counts once; one already in the job post doesn't count. CV shared: the CVs shared on them so far. Unique search ratio: of the different companies they found contacts at, the share with a CV shared."
+              ? "Jobs shows jobs with contacts added / openings first found in the selected period and view. Each person's total covers their listed courses. Contacts may belong to older openings. Most first. Each number and email counts once; one already in the job post doesn't count. CV shared: the CVs shared on them so far. Unique search ratio: of the different companies they found contacts at, the share with a CV shared."
               : 'Every number and email once, newest first. Give each to one or more students and pick the remark on each call: each saves by itself.'
           }
           actions={
@@ -517,7 +523,7 @@ export default function PerformanceReport() {
                   <td className="num hide-sm">{formatNumber(totals.phones)}</td>
                   <td className="num hide-sm">{formatNumber(totals.emails)}</td>
                   <td className="num">{formatNumber(totals.total)}</td>
-                  <td className="num">{formatNumber(totals.jobs)}</td>
+                  <td className="num">{jobsWithTotal(totals.jobs, courses.map((c) => c.id))}</td>
                   <td className={`num given-col ${totals.assigned ? '' : 'is-zero'}`}>{formatNumber(totals.assigned)}</td>
                   <td className={`num cv-col ${totals.cvShared ? '' : 'is-zero'}`}>{formatNumber(totals.cvShared)}</td>
                   <td className="num ratio-col">{searchRatio(totals, 'all')}</td>
