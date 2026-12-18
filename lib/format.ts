@@ -227,7 +227,7 @@ export const siteNames = (platforms: string[]) => platforms.filter((p) => p !== 
 // The hover text of a job's link on a platform.
 export const listingTitle = (platform: string) => (platform === TEAM_PLATFORM ? 'Open the link the team added' : `Open on ${platform}`);
 
-export function formatExperience(job: Job) {
+export function formatExperience(job: Pick<Job, 'experienceMin' | 'experienceMax' | 'experienceText'>) {
   if (job.experienceMin == null) return job.experienceText || 'Not stated';
   if (job.experienceMax != null) return `${job.experienceMin}–${job.experienceMax} yrs`;
   return job.experienceMin === 0 ? 'Fresher' : `${job.experienceMin}+ yrs`;

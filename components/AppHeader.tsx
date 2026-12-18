@@ -18,6 +18,7 @@ const PAGES: { href: string; label: string; short: string; matches: (path: strin
     short: 'Dashboard',
     matches: (path) => path === '/' || ['/dashboard', '/course', '/interviews', '/added-jobs'].some((page) => path.startsWith(page)),
   },
+  { href: '/hot-feed', label: 'Hot Feed', short: 'Hot Feed', matches: (path) => path.startsWith('/hot-feed') },
   { href: '/performance', label: 'Performance report', short: 'Performance', matches: (path) => path.startsWith('/performance') },
   { href: '/partners', label: 'Hot Desk', short: 'Hot Desk', matches: (path) => path.startsWith('/partners') || path.startsWith('/servicenow') },
   { href: '/activity', label: 'Activity', short: 'Activity', matches: (path) => path.startsWith('/activity') },

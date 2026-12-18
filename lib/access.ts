@@ -63,7 +63,7 @@ export const can = (role: Role | null, permission: Permission) => role !== null 
 export function canOpenPage(role: Role | null, path: string) {
   const page = path.replace(/\/+$/, '') || '/';
   if (page === '/') return can(role, 'view');
-  if (page === '/dashboard') return can(role, 'jobs-dashboard');
+  if (page === '/dashboard' || page === '/hot-feed') return can(role, 'jobs-dashboard');
   if (page === '/performance') return can(role, 'performance');
   return can(role, 'all-sections');
 }
