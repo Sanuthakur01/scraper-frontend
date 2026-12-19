@@ -46,6 +46,15 @@ export function totals(rows: Assignment[]) {
   };
 }
 
+// Compute the overall totals directly so a student or contact in both sets counts once.
+export function reportSummary(rows: Assignment[]) {
+  return {
+    all: totals(rows),
+    filtered: totals(rows.filter(r => r.view === 'filtered')),
+    nonfiltered: totals(rows.filter(r => r.view === 'nonfiltered')),
+  };
+}
+
 // Each assignment contributes to just one row per breakdown, including
 // combined course labels for multi-role posts.
 export function breakdown(rows: Assignment[], label: (r: Assignment) => string) {

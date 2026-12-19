@@ -2,7 +2,8 @@
 
 import { canOpenPage } from '@/lib/access';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import { useAccess, UserMenu } from './AuthGate';
 import DataViewToggle from './DataViewToggle';
 import ThemeToggle from './ThemeToggle';
@@ -66,10 +67,14 @@ export default function AppHeader() {
             <UserMenu />
           </span>
         </div>
-        <div className="app-header-view">
-          <DataViewToggle />
-        </div>
+        <Suspense fallback={null}><HeaderView path={path} /></Suspense>
       </div>
     </header>
   );
+}
+
+function HeaderView({path}: {path:string}) {
+  const params = useSearchParams();
+  if (path.startsWith('/review') && params.get('report') === 'hot-feed') return null;
+  return <div className="app-header-view"><DataViewToggle /></div>;
 }

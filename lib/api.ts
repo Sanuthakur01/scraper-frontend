@@ -71,8 +71,10 @@ export function useApiUrl() {
 // skip: don't fetch (yet), e.g. when a value the request needs is missing. auth: send the person's
 // sign-in (for data only signed-in people may read, e.g. the activity record). reload() fetches again,
 // for "Try again" after an error (with a fresh sign-in token).
-export function useApi<T>(path: string, params?: QueryParams, { skip = false, auth = true }: { skip?: boolean; auth?: boolean } = {}): ApiState<T> {
-  const { view, ready } = useDataView();
+// Reports comparing both sets can request a fixed view without changing the dashboard preference.
+export function useApi<T>(path: string, params?: QueryParams, { skip = false, auth = true, view: fixedView }: { skip?: boolean; auth?: boolean; view?: DataView } = {}): ApiState<T> {
+  const { view: dashboardView, ready } = useDataView();
+  const view = fixedView ?? dashboardView;
   const url = apiUrl(path, { ...params, ...viewParam(view) });
   const [state, setState] = useState<ApiState<T> & { view?: DataView }>({ data: null, error: null, loading: true });
   const [attempt, setAttempt] = useState(0);

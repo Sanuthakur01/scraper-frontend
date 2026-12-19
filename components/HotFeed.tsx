@@ -16,10 +16,6 @@ import './HotFeed.css';
 const date = new Intl.DateTimeFormat('en-IN', { timeZone:'Asia/Kolkata', day:'numeric', month:'short', year:'numeric' });
 const time = new Intl.DateTimeFormat('en-IN', { timeZone:'Asia/Kolkata', hour:'numeric', minute:'2-digit', second:'2-digit' });
 const stamp = (at:string) => date.format(new Date(at)) + ', ' + time.format(new Date(at)) + ' IST';
-const lookupLabels: Record<string,string> = {
-  review:'Confirm hiring post first', offline:'Not connected', queued:'Queued', pending:'Searching',
-  failed:'Lookup failed', missing:'No verified number', found:'Number found', paused:'Paused',
-};
 const assigned = (p:FeedPost) => p.contacts.some(c => c.outcomes.length);
 const hasPending = (p:FeedPost) => p.contacts.some(c => c.outcomes.some(o => !o.status));
 const filters = {
@@ -56,7 +52,32 @@ function download(posts:FeedPost[]) {
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
-function ContactLink({contact:c}:{contact:FeedContact}) {
+type Lookup = (contact:FeedContact)=>Promise<void>;
+
+function ApolloButton({contact,lookup}:{contact:FeedContact;lookup:Lookup}) {
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const state=contact.lookup;
+  if (busy || state==='pending') return <small className="hf-origin" role="status">Searching Apollo…</small>;
+  if (state==='missing') return <small role="status">Apollo found no verified number</small>;
+  const offline=state==='offline';
+  const label=state==='failed'?'Retry Apollo lookup':'Add contact from Apollo';
+  return <>
+    <button className="btn btn-sm hf-apollo" type="button" disabled={offline}
+      aria-label={label+' for '+contact.value}
+      title={offline?'Ask an admin to connect Apollo':'Look up '+contact.value+' · May use Apollo credits'}
+      onClick={async()=>{
+        setBusy(true);setError('');
+        try { await lookup(contact); }
+        catch(e){ setError((e as Error).message); }
+        finally { setBusy(false); }
+      }}><PhoneIcon size={13}/>{label}</button>
+    {offline && <small>Apollo setup required</small>}
+    {error ? <small role="alert">{error}</small> : state==='failed' && <small role="alert">Apollo lookup failed</small>}
+  </>;
+}
+
+function ContactLink({contact:c,lookup}:{contact:FeedContact;lookup:Lookup}) {
   const [copied,setCopied] = useState('');
   return <div className="hf-contact">
     <div><a href={c.field==='phone'?'tel:'+c.value.replace(/[^+\d]/g,''):'mailto:'+c.value}>
@@ -67,12 +88,12 @@ function ContactLink({contact:c}:{contact:FeedContact}) {
       setTimeout(()=>setCopied(''),1800);
     }}>{copied||<CopyIcon size={13}/>}</button></div>
     {c.source==='Apollo' && <small className="hf-origin">Apollo · via {c.email}</small>}
-    {c.lookup && <small>Apollo · {lookupLabels[c.lookup]}</small>}
+    {c.field==='email' && c.lookup && <ApolloButton contact={c} lookup={lookup}/>}
   </div>;
 }
 
 type Change = ReturnType<typeof useHotFeed>['change'];
-function WorkPanel({post:p,change}:{post:FeedPost;change:Change}) {
+function WorkPanel({post:p,change,lookup}:{post:FeedPost;change:Change;lookup:Lookup}) {
   const [note,setNote]=useState('');
   const [title,setTitle]=useState(p.position);
   const [editing,setEditing]=useState(false);
@@ -113,7 +134,7 @@ function WorkPanel({post:p,change}:{post:FeedPost;change:Change}) {
         {retry && <button className="btn btn-sm" onClick={()=>submit(retry,target)}>Retry</button>}</p>}
       {!p.contacts.length && <p className="muted">No phone or email found. Check the original post or leave a note for the team.</p>}
       {p.contacts.map(c=><fieldset className="hf-assign" key={contactId(c)} disabled={save?.state==='saving'}>
-        <ContactLink contact={c}/>
+        <ContactLink contact={c} lookup={lookup}/>
         <FollowUps row={c} listId="hf-students" save={target===contactId(c)?save:undefined}
           onChange={op=>void submit({action:'outcome',field:c.field,value:c.value,...followUpBody(op)},contactId(c))}/>
         {c.outcomes.map(o=><small key={o.student}>{o.student} · Assigned by {o.assignedBy.name||o.assignedBy.email} · {stamp(o.assignedAt)}</small>)}
@@ -192,7 +213,7 @@ export default function HotFeed() {
     const timer=setInterval(()=>setNow(Date.now()),30000);
     return ()=>clearInterval(timer);
   },[]);
-  const {data,people,live,error,reload,change} = useHotFeed(selected);
+  const {data,people,live,error,reload,change,lookup} = useHotFeed(selected);
   const students = useApi<string[]>('hot-feed/student-suggestions');
   const restartList = () => { setLimit(40); setSelected(null); setChecked(new Set()); };
   const scoped = useMemo(()=>ready ? (data?.posts??[]).filter(p=>inView(p,view)) : [],[data,view,ready]);
@@ -249,7 +270,7 @@ export default function HotFeed() {
           </select>
           {(course||city||exp||hours>0||search||filter!=='All posts') && <button type="button" className="btn btn-sm" onClick={reset}>Clear filters</button>}
         </div>
-        {data && <small role="status">{matched.length} of {scoped.length} posts in {view==='all'?'All':view==='filtered'?'Filtered':'Non-filtered'} · Apollo {data.apollo?'configured':'not configured'}</small>}
+        {data && <small role="status">{matched.length} of {scoped.length} posts in {view==='all'?'All':view==='filtered'?'Filtered':'Non-filtered'} · {data.apollo?'Phone lookups may use Apollo credits':'Apollo is not connected'}</small>}
         <div className="hf-tools">{(Object.keys(filters) as Filter[]).map(f=>
           <button key={f} className="hf-chip" aria-pressed={filter===f} onClick={()=>{setFilter(f);restartList();}}>{f} <b>{results.filter(filters[f]).length}</b></button>)}</div>
       </div>
@@ -263,6 +284,11 @@ export default function HotFeed() {
         const others=[...new Set(people.filter(worker=>worker.id===p.id).map(worker=>worker.name))];
         const names=[...new Set(p.contacts.flatMap(c=>c.outcomes.map(o=>o.student)))];
         const toggle=()=>setSelected(open?null:p.id);
+        const findPhone=(c:FeedContact)=>{
+          // Keep the result visible when the new phone takes it out of Email only.
+          if (filter==='Email only' && !selected) setSelected(p.id);
+          return lookup(p,c);
+        };
         const canCopy=!!contactBlock(p) && !(open && outside);
         const marked=canCopy && checked.has(p.id);
         return <article key={p.id} className={['hf-row',p.hottest?'is-hot':'',open?'is-open':'',marked?'is-checked':'',others.length?'is-busy':''].join(' ')}>
@@ -293,7 +319,7 @@ export default function HotFeed() {
               {p.hrName && p.hrName!==p.author && <small>HR · {p.hrName}</small>}
               <small className="hf-preview" title={p.headline}>{p.headline}</small>
             </div>
-            <div>{p.contacts.map(c=><ContactLink key={contactId(c)} contact={c}/>)}{!p.contacts.length && <small>No contact found</small>}</div>
+            <div>{p.contacts.map(c=><ContactLink key={contactId(c)} contact={c} lookup={findPhone}/>)}{!p.contacts.length && <small>No contact found</small>}</div>
             <div>
               {others.length>0 && <span className="hf-busy">{others.join(', ')} working here</span>}
               {p.closed && <span className="hf-tag">Done</span>}
@@ -305,7 +331,7 @@ export default function HotFeed() {
               {open && outside && <small>Outside current results</small>}
             </div>
           </div>
-          {open && <WorkPanel post={p} change={change}/>}
+          {open && <WorkPanel post={p} change={change} lookup={findPhone}/>}
         </article>;
       })}
       {matched.length>limit && <div className="hf-empty"><button className="btn" onClick={()=>setLimit(n=>n+40)}>Show more · {matched.length-limit} remaining</button></div>}

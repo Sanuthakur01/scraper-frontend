@@ -4,17 +4,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/lib/api';
-import { useDataView } from '@/lib/dataView';
 import { formatDateTime, formatTime, istDayOf, periodParams, periodQuery, type Period } from '@/lib/format';
 import { courseNames } from '@/lib/hotFeedFilters';
-import { breakdown, latest, needsFeedback, pairId, postLink, shared, totals, type Assignment, type FeedReport } from '@/lib/hotFeedReport';
+import { breakdown, latest, needsFeedback, pairId, postLink, reportSummary, shared, type Assignment, type FeedReport } from '@/lib/hotFeedReport';
 import { ACTIVITY_PERIODS, csvCell, istStamp, REMARKS, remarkName } from '@/lib/performance';
 import { ArrowRightIcon, CheckIcon, ChevronLeftIcon, ClockIcon, DownloadIcon, ExternalIcon, FlameIcon, MessageIcon, SendIcon } from './Icons';
 import { SectionError } from './PageParts';
 import PeriodTabs from './PeriodTabs';
 import styles from './HotFeedReport.module.css';
 
-const viewNames = { filtered:'Filtered', nonfiltered:'Non-filtered', all:'All' };
+const viewNames = { filtered:'Filtered', nonfiltered:'Non-filtered', all:'Total' };
+const sets = ['filtered','nonfiltered'] as const;
+type Summary = ReturnType<typeof reportSummary>;
 const course = (r:Assignment) => r.courses.map(c=>courseNames[c]).sort().join(' + ') || 'Unclassified';
 const groupBy = {
   Staff: (r:Assignment)=>r.staff,
@@ -56,26 +57,28 @@ function Meter({value}:{value:number}) {
 
 export default function HotFeedReport({period,compact=false}:{period:Period; compact?:boolean}) {
   const router=useRouter();
-  const {view,setView}=useDataView();
-  const {data,error,loading,reload}=useApi<FeedReport>('hot-feed/report',periodParams(period));
+  const {data,error,loading,reload}=useApi<FeedReport>('hot-feed/report',periodParams(period),{view:'all'});
   const rows=data?.rows??empty;
-  const s=useMemo(()=>totals(rows),[rows]);
+  const summary=useMemo(()=>reportSummary(rows),[rows]);
   useEffect(()=>{
     const refresh=()=>{if (!document.hidden) reload?.();};
     const timer=setInterval(refresh,60000);
     document.addEventListener('visibilitychange',refresh);
     return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
   },[reload]);
-  const scope=period.label+' · '+viewNames[view];
   const problem=error && <SectionError what="Hot Feed report" error={error} onRetry={reload}/>;
   if (compact) return problem || (
     <Link href={'/review?report=hot-feed&'+periodQuery(period)} className={styles.preview}>
-      <span className={styles.brand}><span><FlameIcon size={19}/></span><span>Hot Feed report<small>{scope}</small></span></span>
+      <span className={styles.brand}><span><FlameIcon size={19}/></span><span>Hot Feed report<small>{period.label} · Both views</small></span></span>
       <span className={styles.previewStats}>
-        <span><b>{data?s.active.length:'—'}</b>Active</span>
-        <span><b>{data?s.reviewed:'—'}</b>With feedback</span>
-        <span><b className={styles.amber}>{data?s.pending.length:'—'}</b>Pending</span>
-        <span><b className={styles.green}>{data?s.cv:'—'}</b>CV shared</span>
+        <span><span>View</span><span>Active</span><span>Feedback</span><span>Pending</span><span>CV shared</span></span>
+        {(['all',...sets] as const).map(key=>{
+          const row=summary[key];
+          return <span key={key}>
+            <span>{viewNames[key]}</span><b>{data?row.active.length:'—'}</b><b>{data?row.reviewed:'—'}</b>
+            <b className={styles.amber}>{data?row.pending.length:'—'}</b><b className={styles.green}>{data?row.cv:'—'}</b>
+          </span>;
+        })}
       </span>
       <span className={styles.open}>View report <ArrowRightIcon size={16}/></span>
     </Link>
@@ -92,20 +95,20 @@ export default function HotFeedReport({period,compact=false}:{period:Period; com
     </div>
     <header className={styles.line}>
       <div><h1>Hot Feed report</h1>
-        <div className={styles.tools}><span>Assigned {period.days===1 && !period.from?'today':period.from?'during '+period.label:'in the '+period.label.toLowerCase()} · {viewNames[view]} · IST</span>
-        {view!=='all' && <button className={styles.open} onClick={()=>setView('all')}>Show both views</button>}</div>
+        <div className={styles.tools}>Assigned {period.days===1 && !period.from?'today':period.from?'during '+period.label:'in the '+period.label.toLowerCase()} · IST · Filtered + Non-filtered</div>
       </div>
       <PeriodTabs period={period} periods={ACTIVITY_PERIODS} data="changes" last={istDayOf(new Date().toISOString())}
         onChange={query=>router.replace('/review?report=hot-feed&'+query,{scroll:false})}/>
     </header>
     {problem}
     {!data && !error && <p role="status">Loading Hot Feed assignments…</p>}
-    {data && !rows.length && <section className="card"><h2>No assignments in this view</h2><p>Try another date range or select All to include both views.</p></section>}
-    {data && !!rows.length && <ReportBody key={view} data={data} summary={s}/>}
+    {data && !rows.length && <section className="card"><h2>No assignments in either view</h2><p>Try another date range.</p></section>}
+    {data && !!rows.length && <ReportBody data={data} summary={summary}/>}
   </main>;
 }
 
-function ReportBody({data,summary:s}:{data:FeedReport;summary:ReturnType<typeof totals>}) {
+function ReportBody({data,summary}:{data:FeedReport;summary:Summary}) {
+  const s=summary.all;
   const [group,setGroup]=useState<keyof typeof groupBy>('Staff');
   const [member,setMember]=useState('');
   const [filter,setFilter]=useState<string>('Active');
@@ -134,19 +137,26 @@ function ReportBody({data,summary:s}:{data:FeedReport;summary:ReturnType<typeof 
     requestAnimationFrame(()=>list.current?.scrollIntoView({block:'start'}));
   }
   const tiles=[
-    {label:'Active assignments',value:s.active.length,hint:s.phones+' phones · '+s.emails+' emails',icon:SendIcon,tone:'var(--accent-text)',action:'Active'},
-    {label:'With feedback',value:s.reviewed,hint:s.active.length?percent(s.completion)+' reviewed':'No active assignments',icon:MessageIcon,tone:'var(--series-1)',action:'With feedback'},
-    {label:'Pending feedback',value:s.pending.length,hint:s.pendingPhones+' phones · '+(s.pending.length-s.pendingPhones)+' emails',icon:ClockIcon,tone:'var(--warn-text)',action:'Pending'},
-    {label:'CV shared',value:s.cv,hint:s.reviewed?percent(s.cv*100/s.reviewed)+' of feedback':'No feedback yet',icon:CheckIcon,tone:'var(--good-text)',action:'CV shared'},
+    {label:'Active assignments',value:(r:Summary['all'])=>r.active.length,hint:s.phones+' phones · '+s.emails+' emails',icon:SendIcon,tone:'var(--accent-text)',action:'Active'},
+    {label:'With feedback',value:(r:Summary['all'])=>r.reviewed,hint:s.active.length?percent(s.completion)+' reviewed':'No active assignments',icon:MessageIcon,tone:'var(--series-1)',action:'With feedback'},
+    {label:'Pending feedback',value:(r:Summary['all'])=>r.pending.length,hint:s.pendingPhones+' phones · '+(s.pending.length-s.pendingPhones)+' emails',icon:ClockIcon,tone:'var(--warn-text)',action:'Pending'},
+    {label:'CV shared',value:(r:Summary['all'])=>r.cv,hint:s.reviewed?percent(s.cv*100/s.reviewed)+' of feedback':'No feedback yet',icon:CheckIcon,tone:'var(--good-text)',action:'CV shared'},
   ];
   return <>
     <section className={styles.summary} aria-label="Hot Feed assignment summary">
-      <div className={styles.tiles}>{tiles.map(t=><button key={t.action} onClick={()=>show(t.action)}>
-        <span><i style={{color:t.tone}}><t.icon size={16}/></i>{t.label}</span>
-        <b style={{color:t.tone}}>{t.value}</b>
-        <small>{t.hint}</small>
-        {t.action==='With feedback' && <Meter value={s.completion}/>}
-      </button>)}</div>
+      <div className={styles.tiles}>{tiles.map(t=><div key={t.action}>
+        <button className={styles.total} onClick={()=>show(t.action)}>
+          <span><i style={{color:t.tone}}><t.icon size={16}/></i>{t.label}</span>
+          <b style={{color:t.tone}}>{t.value(s)}</b>
+          <small>{t.hint}</small>
+          {t.action==='With feedback' && <Meter value={s.completion}/>}
+        </button>
+        {sets.map(key=><button key={key} className={styles.subtotal}
+          aria-label={viewNames[key]+' · '+t.label+' · '+t.value(summary[key])}
+          onClick={()=>{setGroup('View');show(t.action,viewNames[key]);}}>
+          {viewNames[key]}<strong>{t.value(summary[key])}</strong>
+        </button>)}
+      </div>)}</div>
       <div className={styles.foot}>
         <span><button onClick={()=>show('All records')}>{data.rows.length} assigned</button> · <button onClick={()=>show('Removed')}>{s.removed} removed</button></span>
         <span>{count(s.posts,'post')} · {count(s.contacts,'distinct contact')} · {count(s.students,'student')}</span>

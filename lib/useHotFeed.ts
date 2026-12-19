@@ -7,7 +7,7 @@ import type { ExperienceRange } from './format';
 type Person = { name?: string; email: string };
 export type FeedContact = {
   field: 'phone' | 'email'; key: string; value: string; source: 'LinkedIn' | 'Apollo';
-  email?: string; lookup?: string;
+  email?: string; lookup?: 'ready' | 'offline' | 'pending' | 'failed' | 'missing'; retryAt?: string;
   outcomes: (ContactOutcome & { assignedBy: Person; assignedAt: string })[];
 };
 export type FeedCourse = Exclude<CourseId, 'data-engineering'>;
@@ -32,7 +32,7 @@ export function useHotFeed(active: string | null) {
   const [error, setError] = useState('');
   const socket = useRef<WebSocket | null>(null);
   const selected = useRef<string | null>(null);
-  const reload = useRef(() => {});
+  const reload = useRef<() => Promise<void>>(async () => {});
   const replace = useCallback((post: FeedPost) => {
     setData(old => old && { ...old, posts: old.posts.map(p => p.id === post.id && p.version < post.version ? post : p) });
   }, []);
@@ -131,5 +131,15 @@ export function useHotFeed(active: string | null) {
       }
     }
   }
-  return { data, live, people, error, change, reload: () => reload.current() };
+  async function lookup(post: FeedPost, contact: FeedContact) {
+    try {
+      await sendJson('hot-feed/' + post.id + '/apollo', 'POST', {
+        email: contact.value, retryAt: contact.retryAt,
+      });
+    } finally {
+      // Lookups are shared by email and don't increment a post's edit version.
+      await reload.current();
+    }
+  }
+  return { data, live, people, error, change, lookup, reload: () => reload.current() };
 }
